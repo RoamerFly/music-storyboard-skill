@@ -12,6 +12,9 @@ import mix_video
 import mv_text
 import performance
 import subtitles
+import karaoke
+import stems
+from score import source_digest
 
 
 def parser():
@@ -42,6 +45,8 @@ def parser():
     p.add_argument("--title",help="optional opening title")
     p.add_argument("--artist",help="optional opening credit")
     p.add_argument("--burn-lyrics",action="store_true",help="animate timed lines over the final video")
+    p.add_argument("--words",type=Path,help="clip-relative words.json, add --burn-lyrics to animate")
+    p.add_argument("--stems-dir",type=Path,help="detect drum cuts on the separated drum stem")
     p.add_argument("--no-srt",action="store_true",help="do not export a separate subtitle file")
     p.add_argument("--allow-reuse",action="store_true",help="allow overlapping source intervals")
     p.add_argument("--plan-only",action="store_true",help="skip video render")
@@ -122,13 +127,31 @@ def run(args):
         if args.review and not review:
             raise ValueError("未找到歌词核对记录")
         rows = subtitles.cues(s,review)
+        drum_wav = None
+        if args.stems_dir or args.words:
+            if args.start!=0 or not args.full:
+                raise ValueError("分轨或逐字字幕请用已裁好的配乐 WAV 并传 --full，不要再次截取")
+        if args.stems_dir:
+            if args.mode!="drums" or args.cuts is not None:
+                raise ValueError("鼓组分轨只用于自动鼓点切镜")
+            drum_wav = stems.verified(args.stems_dir,"鼓组.wav",args.audio)
+        words = None
+        if args.words:
+            words = json.loads(args.words.read_text(encoding="utf-8-sig"))
+            if words.get("input_sha256")!=source_digest(args.audio) or review.get("status")=="instrumental":
+                raise ValueError("逐字时间线与配乐或校对记录不一致")
+            rows = karaoke.check(words,duration,rows)
+            print("逐字时刻为候选，请复听检查高亮和停顿")
         if args.burn_lyrics and not rows:
             raise ValueError("叠加歌词需要有时间的字幕")
-        if rows and review.get("status","unverified")=="unverified":
+        status = review.get("status",(words or {}).get("lyrics_status","unverified"))
+        if rows and status=="unverified":
             print("字幕时间来自本地材料，未核实官方版本")
         if args.mode=="lyrics" and args.cuts is None and not rows:
             raise ValueError("按歌词切镜需要时间歌词或校订字幕")
-        frames,details = mix_timing.timing(args,s,rows,wav,allow_single=bool(singers))
+        frames,details = mix_timing.timing(args,s,rows,drum_wav or wav,allow_single=bool(singers))
+        if drum_wav:
+            details["basis"]="isolated_drum_attacks"
         frames,sync = performance.resolve(singers,paths,wav,duration,args.fps,frames,args.cuts is not None)
         details["cut_frames"] = frames[1:-1]
         profiles = {src["id"]:mix_video.profile(path,src["stream"])
@@ -148,15 +171,17 @@ def run(args):
         record = dict(version=1,audio=args.audio.name,source_start_ms=args.start,duration_ms=duration,
                       fps=args.fps,size=size,fit=args.fit,mode=args.mode,semantic=semantic,
                       timing=details,singers=sync,sources=sources,shots=shots,warnings=warnings,
-                      subtitle_status=review.get("status","unverified"),rendered=not args.plan_only)
+                      subtitle_status=status,rendered=not args.plan_only)
         ready = tmp/"ready"
         ready.mkdir()
         if not args.plan_only:
             mix_video.render(tmp,ready/"混剪.mp4",paths,sources,shots,wav,size,args.fps,args.fit,duration)
             if args.title or args.artist or args.burn_lyrics:
+                extra = karaoke.dialogues(words,*size) if words and args.burn_lyrics else []
                 mv_text.overlay(tmp,ready/"混剪.mp4",size,duration,args.title,args.artist,
-                                rows if args.burn_lyrics else [],args.fps)
-        record["overlay"] = dict(title=args.title,artist=args.artist,lyrics=args.burn_lyrics)
+                                rows if args.burn_lyrics and not extra else [],args.fps,extra)
+        record["overlay"] = dict(title=args.title,artist=args.artist,lyrics=args.burn_lyrics,
+                                 karaoke=bool(words and args.burn_lyrics))
         write_plan(ready,record,[] if args.no_srt else rows)
         return mix_video.publish(ready,args.out)
 

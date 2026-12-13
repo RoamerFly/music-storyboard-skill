@@ -4,7 +4,7 @@
 
 > 用 $music-storyboard 做 15 秒副歌 MV。开头是主唱近景，话筒低于唇线。中间插入车窗外的夜景，第 10 秒切回主唱，接上同一句的后半段。保留原曲，另存字幕。
 
-[歌手镜头与对口型](#歌手镜头与对口型) · [音乐混剪](#音乐混剪) · [输入要求](#输入要求) · [分镜设计](#分镜设计) · [安装](#安装) · [离线示例](#离线示例) · [歌词校对](skills/music-storyboard/references/lyrics.md) · [优化计划](docs/ROADMAP.md)
+[歌手镜头与对口型](#歌手镜头与对口型) · [人声分离与逐字字幕](#人声分离与逐字字幕) · [音乐混剪](#音乐混剪) · [输入要求](#输入要求) · [分镜设计](#分镜设计) · [安装](#安装) · [离线示例](#离线示例) · [歌词校对](skills/music-storyboard/references/lyrics.md) · [优化计划](docs/ROADMAP.md)
 
 ## 歌手镜头与对口型
 
@@ -26,6 +26,19 @@ python skills/music-storyboard/scripts/montage.py song.wav take.mp4 --singer-off
 自动对时检查参考声轨，不检测嘴唇开合。静音、不同演唱版本或重复段落可能需要人工定位。重绘嘴型需要另备推理程序和模型权重，属于实验性功能，目前已验证输入、帧数据校验和音画封装，尚未验证真人推理效果。详见[歌手分镜、对时与口型后期](skills/music-storyboard/references/performance.md)。
 
 安装可选的 Pillow 后运行 `python demo/stage.py`，即可在 `build/stage/concert/` 查看原创舞台动画。示例预先绘制了元音嘴型，为录像加上 400 毫秒片头，再验证自动校时和插入空镜后重新切回歌手。
+
+## 人声分离与逐字字幕
+
+> 用 $music-storyboard 选 15 秒副歌。按鼓组切镜，保留原混音。歌词逐字高亮，时间拿不准的字标出来，给我一份能本地试听和调整的版本。
+
+| 目标 | 如何处理 |
+|---|---|
+| 提取人声、伴奏和鼓组 | 从同一段 WAV 分轨。歌手镜头可另存等长人声用于口型后期。鼓组仅用于选择切点，成片保留原混音 |
+| 中文逐字校时 | 用已核对的词句约束时间，比较原混音与分离人声两路候选，保留原文和待核标记 |
+| 手动复听 | 在离线页面点击待核字，切换音轨、慢放、微调字头，再导出校订 JSON |
+| 卡拉 OK 效果 | 生成独立 ASS 或直接渲染进混剪视频。普通 SRT 仍可单独保存 |
+
+只用混音也能估计逐字时间。当前支持词表内的中文汉字及标点，模型帧间隔为 60 毫秒，实际误差可能更大。高亮持续至下一个字或该行结束，不能当作测得的发音结束时刻。合成元音和重混响可能导致分离失败。参见[本地模型、命令和复听方法](skills/music-storyboard/references/vocals.md)。
 
 ## 音乐混剪
 
@@ -133,6 +146,8 @@ $music-storyboard
 
 需要 Python 3.10 或以上、可从命令行调用的 FFmpeg，混剪还需要 ffprobe 和 libx264、AAC 编码器。自然语言工作流需要能读文件和运行脚本的 AI 助手。核心 Python 脚本只使用标准库。Git 用于克隆仓库。
 
+分轨和中文逐字校时为可选扩展，使用 NumPy、PyTorch、torchaudio 及对应本地权重，逐字校时还需要 ONNX Runtime 与配套词表。默认不下载模型。试听页和逐字校时页包含媒体，请仅在本地使用。
+
 ### Windows PowerShell
 
 ```powershell
@@ -217,6 +232,7 @@ python skills/music-storyboard/scripts/deliver.py song.mp3 work build/my-clip
 python tests/test_flow.py -v
 python tests/test_montage.py -v
 python tests/test_performance.py -v
+python tests/test_vocals.py -v
 python experiments/phrase_windows.py
 ```
 

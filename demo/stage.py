@@ -8,7 +8,6 @@ import subprocess
 import sys
 import wave
 
-from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT/"build"/"stage"
@@ -22,7 +21,7 @@ def amplitude(t,length):
     return max(0,min(1,t*18,(length-t)*8))*(.87+.13*math.sin(t*10))
 
 
-def song(path):
+def song(path, dry=None):
     mix = [0.]*(RATE*8)
     for start,length,n,vowel in NOTES:
         f = 440*2**((n-69)/12)
@@ -33,6 +32,8 @@ def song(path):
             phase = TAU*f*t-.24*math.cos(TAU*5*t)
             tone = sum(c*math.sin(phase*i) for i,c in enumerate(coeff,1))
             mix[round(start*RATE)+j] += tone*.21*amplitude(t,length)
+    if dry:
+        save_audio(dry,mix)
     for bar,chord in enumerate([(45,52,60,64),(41,48,57,60),(43,50,59,62),(48,55,60,64)]):
         for beat in range(8):
             start = RATE*(2*bar)+beat*RATE//4
@@ -41,6 +42,10 @@ def song(path):
                 t = j/RATE
                 mix[start+j] += min(1,150*t)*(1-t)*(.12*math.sin(TAU*hz*t)*math.exp(-3*t)+
                         (.18 if beat%2==0 else 0)*math.sin(TAU*(54*t+1-math.exp(-40*t)))*math.exp(-12*t))
+    save_audio(path,mix)
+
+
+def save_audio(path,mix):
     pcm = array.array("h",[round(v*30000) for v in mix])
     if sys.byteorder!="little":
         pcm.byteswap()
@@ -50,6 +55,7 @@ def song(path):
 
 
 def scene(t,stage):
+    from PIL import Image, ImageDraw
     im = Image.new("RGB",(960,540))
     d = ImageDraw.Draw(im,"RGBA")
     for i in range(540):

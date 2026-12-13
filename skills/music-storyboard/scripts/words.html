@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音乐分镜 · 逐字校时</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111519;color:#f6f3eb;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1040px;margin:auto;padding:36px 22px 60px}
+header,nav,.bar,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,footer{justify-content:space-between}
+h1{font-size:26px;margin:4px 0 16px}small,label,#status,time{color:#a4b0bf;font-size:13px}
+button,select{font:inherit;border:1px solid #424b54;border-radius:8px;padding:7px 14px;color:inherit;background:#232b32;cursor:pointer}
+button:hover{border-color:#86ddc6}button:disabled{opacity:.38;cursor:default}button:focus-visible{outline:2px solid #fff}
+.ok{background:#8ce7ce;color:#0a2420;border-color:transparent;font-weight:650}
+section{padding:20px;background:#1a2026;border:1px solid #303942;border-radius:14px;margin:14px 0 20px}
+#edit{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:14px}strong{font-size:32px;color:#9fe9d2}
+output,time,.cell span{font-variant-numeric:tabular-nums}output{font-size:23px}input{width:100%;accent-color:#86ddc6}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 0;border-top:1px solid #313941}
+time{width:74px}.cell{width:72px;padding:5px 2px;font-size:23px}.cell span{display:block;font-size:12px;color:#adbcc6}
+.cell.warn{color:#ffcb80;background:#382e21;border-color:#775332}.cell.chosen{border:2px solid #92f2d2;padding:4px 1px}
+.cell.now{background:#a5edd8;color:#152622}.cell.now span{color:#285142}
+#note{color:#ffcf8b;font-size:14px;margin:4px 0 14px}audio{width:100%;margin-top:16px;height:38px}
+@media(max-width:600px){main{padding:18px 14px}section{padding:14px}time{width:100%}.cell{width:57px}button,select{padding:6px 10px}#edit{gap:8px}}
+</style>
+<main>
+<header><div><small>音乐分镜　/　逐字校时</small><h1>听一听，字从哪里开始</h1></div><button id="save" class="ok">导出校订 JSON</button></header>
+<section>
+<nav><select id="source" aria-label="试听轨道"><option value="mix">原混音</option></select>
+<select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".75">0.75 倍</option><option value=".5">0.5 倍</option></select>
+<button id="replay">复听这个字</button><button id="next">下个待核字</button></nav>
+<audio id="audio" controls preload="auto"></audio>
+<div id="edit"><strong id="char"></strong><output id="at"></output>
+<button id="prev">−10 ms</button><button id="later">+10 ms</button><button id="reset">还原</button><button id="confirm">确认此字</button></div>
+<input type="range" id="seek" step="1" aria-label="字头毫秒位置">
+<div id="note"></div><div id="status" aria-live="polite"></div>
+</section>
+<div id="grid"></div>
+<footer><small>橙色为待核字，点击任一字可复听。调整只改变高亮起点，关闭页面前请导出。</small><small>本页内含音频，请留在本地。</small></footer>
+</main>
+<script>
+const data=__DATA__, sources=__AUDIO__, $=id=>document.getElementById(id), audio=$('audio')
+const labels={weak:'该帧首选为其他字',line_start:'与句首有偏差',disagreement:'两轨时间差较大',crowded:'相邻字距离过近'}
+const items=[]
+let selected,stopAt=null,playing=null
+if(sources.voice)$('source').add(new Option('分离人声','voice'))
+for(const row of data.lines){
+  const line=document.createElement('div'), t=document.createElement('time')
+  line.className='line';t.textContent=(row.ms/1000).toFixed(3)+' s';line.append(t)
+  row.words.forEach((word,i)=>{
+    const b=document.createElement('button'),stamp=document.createElement('span')
+    b.className='cell';b.append(word.char,stamp);line.append(b)
+    const item={word,row,i,b,stamp,initial:word.ms}
+    items.push(item);b.onclick=()=>{focusWord(item);replay()}
+  })
+  $('grid').append(line)
+}
+function remaining(){return items.filter(x=>x.word.review&&!x.word.confirmed)}
+function focusWord(x){
+  selected=x
+  for(const q of items){
+    q.b.classList.toggle('chosen',x===q)
+    q.b.classList.toggle('warn',q.word.review&&!q.word.confirmed)
+    q.stamp.textContent=(q.word.ms/1000).toFixed(3)
+  }
+  const {row,word:w,i}=x
+  $('char').textContent=w.char;$('at').textContent=(w.ms/1000).toFixed(3)+' s'
+  $('seek').min=i?row.words[i-1].ms+10:row.ms
+  $('seek').max=(row.words[i+1]?.ms??row.end_ms)-10
+  $('seek').value=w.ms
+  $('prev').disabled=w.ms<=+$('seek').min;$('later').disabled=w.ms>=+$('seek').max
+  $('confirm').disabled=!!w.confirmed
+  $('note').textContent=(w.confirmed?'已确认　':'')+(w.issues??[]).map(k=>labels[k]||k).join(' · ')
+  $('status').textContent='混音候选 '+w.mix_ms+' ms　'+(w.vocal_ms!=null?'人声候选 '+w.vocal_ms+' ms　':'')+'剩余待核 '+remaining().length+' / '+items.length
+  $('next').disabled=!remaining().length
+}
+function adjust(n){
+  const w=selected.word
+  w.ms=Math.min(+$('seek').max,Math.max(+$('seek').min,n));w.confirmed=false
+  focusWord(selected)
+}
+function replay(){
+  const {row,i,word}=selected
+  stopAt=Math.min(row.end_ms+100,(row.words[i+1]?.ms??row.end_ms)+160)/1000
+  audio.currentTime=Math.max(0,word.ms-280)/1000
+  audio.playbackRate=+$('speed').value
+  audio.play().catch(()=>{})
+}
+function source(play){
+  audio.src='data:audio/wav;base64,'+sources[$('source').value]
+  if(play)audio.onloadedmetadata=()=>{audio.onloadedmetadata=null;replay()}
+}
+function tick(){
+  const ms=audio.currentTime*1000
+  if(stopAt!==null&&audio.currentTime>=stopAt){stopAt=null;audio.pause()}
+  const active=items.find(({row,word,i})=>ms>=word.ms&&ms<(row.words[i+1]?.ms??row.end_ms))
+  if(playing!==active){playing?.b.classList.remove('now');active?.b.classList.add('now');playing=active}
+  if(!audio.paused)requestAnimationFrame(tick)
+}
+audio.onplay=tick;audio.onpause=()=>{stopAt=null}
+$('source').onchange=()=>source(true);$('speed').onchange=()=>audio.playbackRate=+$('speed').value
+$('seek').oninput=()=>adjust(+$('seek').value);$('seek').onchange=replay
+$('prev').onclick=()=>adjust(selected.word.ms-10);$('later').onclick=()=>adjust(selected.word.ms+10)
+$('reset').onclick=()=>adjust(selected.initial);$('replay').onclick=replay
+$('confirm').onclick=()=>{selected.word.confirmed=true;focusWord(selected)}
+$('next').onclick=()=>{const pending=remaining();if(pending.length){focusWord(pending.find(q=>q.word.ms>selected.word.ms)??pending[0]);replay()}}
+$('save').onclick=()=>{
+  data.review_count=remaining().length
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+  a.download='words-reviewed.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+source(false);focusWord(remaining()[0]||items[0])
+</script>
+</html>

@@ -13,6 +13,10 @@
 !/demo/coast-guide.json
 !/demo/plan.json
 listen.html
+逐字校时.html
+words.json
+words-reviewed*.json
+stems.json
 lyrics-review.json
 score.json
 timeline.json

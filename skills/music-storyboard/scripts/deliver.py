@@ -10,6 +10,7 @@ import wave
 import direct
 import highlights
 import subtitles
+import stems
 from score import source_digest
 
 
@@ -27,11 +28,13 @@ def visual_prompt(score, plan):
     return result
 
 
-def export_performance(ready, wav, score, plan, rows):
+def export_performance(ready, wav, score, plan, rows, stems_dir=None):
     """Only opted-in takes get separate media. All timestamps in cues are shot-local."""
     shots = direct.compile_plan(score,plan)
     takes = [(i,s) for i,s in enumerate(shots,1) if s["role"]=="singer"]
     if not takes:
+        if stems_dir:
+            raise ValueError("仅有 singer 镜头时可导出分镜人声")
         return
     folder = ready/"演唱镜头"
     folder.mkdir()
@@ -52,10 +55,21 @@ def export_performance(ready, wav, score, plan, rows):
             manifest.append(dict(shot=index,stem=stem,start_ms=a,end_ms=b,
                                  source_start_ms=shot["source_start_ms"],duration_ms=b-a,
                                  crosses_caption=any(x<a<y or x<b<y for x,y,_ in rows)))
+    if stems_dir:
+        voice = stems.verified(stems_dir,"人声.wav",wav)
+        with wave.open(str(voice),"rb") as src:
+            rate = src.getframerate()
+            for item in manifest:
+                low,high = (round(item[k]*rate/1000) for k in ("start_ms","end_ms"))
+                src.setpos(low)
+                item["vocals"] = item["stem"]+"-vocals.wav"
+                with wave.open(str(folder/item["vocals"]),"wb") as dst:
+                    dst.setparams(src.getparams())
+                    dst.writeframes(src.readframes(high-low))
     (folder/"shots.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
 
 
-def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0):
+def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0, stems_dir=None):
     score = direct.read(work / "score.json")
     if not audio.is_file() or audio.name != score["source"]:
         raise ValueError("原始文件与分析记录不匹配，请确认歌曲或重新分析")
@@ -95,7 +109,7 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0):
         ready.mkdir()
         (ready / "视频提示词.txt").write_text(prompt, encoding="utf-8")
         subtitles.write_srt(ready / "歌词字幕.srt", rows)
-        export_performance(ready,wav,context,storyboard,rows)
+        export_performance(ready,wav,context,storyboard,rows,stems_dir)
         source.rename(ready / ("配乐." + fmt))
         for number in itertools.count(1):
             dest = out if number == 1 else out.with_name(f"{out.name}-v{number:02}")
@@ -114,6 +128,7 @@ if __name__ == "__main__":
     parser.add_argument("work", type=Path, help="directory with score.json and plan.json")
     parser.add_argument("out", type=Path, help="new delivery directory")
     parser.add_argument("--plan", type=Path)
+    parser.add_argument("--stems-dir",type=Path,help="export synchronized isolated vocals per singer shot")
     parser.add_argument("--format", choices=("wav", "mp3"), default="wav", dest="fmt")
     parser.add_argument("--fade-in", type=int, default=0, help="milliseconds")
     parser.add_argument("--fade-out", type=int, default=0, help="milliseconds")

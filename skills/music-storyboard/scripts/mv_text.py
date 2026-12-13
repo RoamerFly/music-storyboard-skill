@@ -14,10 +14,9 @@ def plain(text):
     return " ".join(text.split()).translate(str.maketrans({"{":"｛","}":"｝","\\":"＼"}))
 
 
-def overlay(tmp, target, size, duration, title, artist, rows, fps):
-    w,h = size
+def header(w,h):
     unit = max(10,round(min(w,h)*.054))
-    lines = ["[Script Info]","ScriptType: v4.00+",f"PlayResX: {w}",f"PlayResY: {h}",
+    return ["[Script Info]","ScriptType: v4.00+",f"PlayResX: {w}",f"PlayResY: {h}",
              "ScaledBorderAndShadow: yes","","[V4+ Styles]",
              "Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,"
              "Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,"
@@ -25,6 +24,12 @@ def overlay(tmp, target, size, duration, title, artist, rows, fps):
              f"Style: MV,Arial,{unit},&H00FFFFFF,&H00FFFFFF,&H70000000,&H88000000,"
              f"0,0,0,0,100,100,0,0,1,{max(1,unit//24)},1,5,8,8,0,1",
              "","[Events]","Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text"]
+
+
+def overlay(tmp, target, size, duration, title, artist, rows, fps, extra=()):
+    w,h = size
+    unit = max(10,round(min(w,h)*.054))
+    lines = header(w,h)
     def add(a,b,effects,text):
         if stamp(a)==stamp(b):
             raise ValueError("字幕持续时间不足 10 ms")
@@ -38,6 +43,7 @@ def overlay(tmp, target, size, duration, title, artist, rows, fps):
         fade = min(140,(b-a)//4)
         y = round(h*.84)
         add(a,b,rf"\move({x},{y+unit//3},{x},{y},0,{max(1,fade)})\fad({fade},{fade})",text)
+    lines.extend(extra)
     (tmp/"overlay.ass").write_text("\n".join(lines)+"\n",encoding="utf-8-sig")
     src = tmp/"clean.mp4"
     target.rename(src)
