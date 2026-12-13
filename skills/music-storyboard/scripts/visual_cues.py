@@ -217,8 +217,10 @@ def verify(ready, paths, sources, params, shots, events, mouths,match_frame=None
     return checks,notes
 
 
-def evidence(ready,events,checks,shots,fps,rendered):
+def evidence(ready,events,checks,shots,fps,rendered,vocal=None):
     data = dict(fps=fps,rendered=rendered,events=events,singer_regions=checks)
+    if vocal:
+        data["vocal_flags"] = vocal["flags"]
     if events and rendered:
         # One row per event in time order. Reuse a frame at a short shot boundary.
         ordered = sorted(events,key=lambda e:e["target_frame"])

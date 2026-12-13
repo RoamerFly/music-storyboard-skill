@@ -27,6 +27,11 @@ with sync_playwright() as pw:
         page.wait_for_function("n=>current()===n",arg=events[-1]["target_frame"]-1)
         page.click("#next")
         page.wait_for_function("n=>current()===n",arg=events[-1]["target_frame"])
+    flags = review.get("vocal_flags",[])
+    assert page.locator("#vocals .item").count()==len(flags)
+    if flags:
+        page.locator("#vocals .item").first.click()
+        page.wait_for_function("n=>current()===n && !video.seeking",arg=flags[0]["start_frame"])
     page.select_option("#rate",".5")
     page.click("#replay")
     page.wait_for_function("!video.paused && video.playbackRate===.5")

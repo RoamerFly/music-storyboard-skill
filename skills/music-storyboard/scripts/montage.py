@@ -16,6 +16,7 @@ import karaoke
 import stems
 import visual_cues
 import semantic_events
+import vocal_review
 from score import source_digest
 
 
@@ -42,6 +43,7 @@ def parser():
     p.add_argument("--phase",type=int,help="first beat offset for explicit BPM")
     p.add_argument("--guide",type=Path,help="allowed spans, tags, themes, singer takes, anchors and visual detections")
     p.add_argument("--events",type=Path,help="directory containing index.json and reviewed events.json")
+    p.add_argument("--check-vocals",type=Path,help="verified stem folder for cartoon singer review")
     p.add_argument("--singer-offset",help="single performance take: auto or video ms at clip zero")
     p.add_argument("--lrc",type=Path,help="source-relative timed lyrics")
     p.add_argument("--review",type=Path,help="folder containing lyrics-review.json")
@@ -138,9 +140,13 @@ def run(args):
             raise ValueError("未找到歌词核对记录")
         rows = subtitles.cues(s,review)
         drum_wav = None
-        if args.stems_dir or args.words:
+        if args.stems_dir or args.words or args.check_vocals:
             if args.start!=0 or not args.full:
                 raise ValueError("分轨或逐字字幕请用已裁好的配乐 WAV 并传 --full，不要再次截取")
+        if args.check_vocals:
+            if not mouths:
+                raise ValueError("演唱复核需要在 singers 中提供 mouth_roi")
+            voice = stems.verified(args.check_vocals,"人声.wav",args.audio)
         if args.stems_dir:
             if args.mode!="drums" or args.cuts is not None:
                 raise ValueError("鼓组分轨只用于自动鼓点切镜")
@@ -201,11 +207,18 @@ def run(args):
                                 rows if args.burn_lyrics and not extra else [],args.fps,extra)
         if events or mouths:
             checks = []
+            vocal = None
             if not args.plan_only:
                 checks,notes = visual_cues.verify(ready,paths,sources,params,shots,events,mouths,
                                                  semantic_events.match)
                 warnings.extend(notes)
-            visual_cues.evidence(ready,events,checks,shots,args.fps,not args.plan_only)
+                if args.check_vocals:
+                    vocal = vocal_review.check(ready/"混剪.mp4",voice,args.fps,checks)
+                    vocal_review.save(ready/"演唱复核.json",vocal)
+                    record["vocal_review"] = "演唱复核.json"
+                    if vocal["flags"]:
+                        warnings.append(f"检查到 {len(vocal['flags'])} 段嘴部与干声疑点，请在复核页听看")
+            visual_cues.evidence(ready,events,checks,shots,args.fps,not args.plan_only,vocal)
             record["visual_review"] = "动作核验.json"
         for msg in warnings:
             print(msg)

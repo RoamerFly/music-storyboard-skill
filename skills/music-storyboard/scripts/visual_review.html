@@ -37,6 +37,7 @@ output{display:block;text-align:center;padding:6px 0}
 </aside>
 <div>
 <section id="events"><h2>动作落点</h2></section>
+<section id="vocals"><h2>演唱疑点</h2><p>按干声强弱和卡通嘴部轮廓筛查。辅音、换气和遮挡也可能触发，请听看确认。</p></section>
 <section id="takes"><h2>主唱镜头</h2></section>
 <section><p>点击动作定位到目标帧，回放可看前后各约一秒。负值表示画面提前。偏差取自信号转折或已确认帧的画面比对，语义仍需目视确认。</p>
 <p>主唱检查对照原片与成片的指定区域。画面相符无法证明逐字口型正确。</p></section>
@@ -44,7 +45,7 @@ output{display:block;text-align:center;padding:6px 0}
 <script type="application/json" id="data">__REVIEW__</script>
 <script>
 const $=id=>document.getElementById(id), video=document.querySelector("video")
-const {fps,events,singer_regions:takes}=JSON.parse($("data").textContent)
+const {fps,events,singer_regions:takes,vocal_flags:flags=[]}=JSON.parse($("data").textContent)
 let selected,stopAt=null
 const seconds=ms=>(ms/1000).toFixed(3)+" s"
 function pauseAt(frame){
@@ -78,6 +79,11 @@ events.sort((a,b)=>a.target_frame-b.target_frame).forEach(e=>{
   const detail=(e.method==="reviewed_frame"?"帧比对":"信号")+"　原片 "+seconds(e.source_ms)+"　目标 "+seconds(e.target_ms)+"　成片 "+(e.output_ms==null?"待核":seconds(e.output_ms))
   item("events",e.rule.name+mark,(e.word_review?"待复听 · ":ok?"":"待核 · ")+error,detail,e.target_frame,e.target_frame/fps-1,e.target_frame/fps+1,ok)
 })
+flags.forEach(f=>{
+  item("vocals",f.issue,"待复听",seconds(f.start_ms)+" – "+seconds(f.end_ms),
+    f.start_frame,f.start_frame/fps-.6,f.end_frame/fps+.6,false)
+})
+$("vocals").hidden=!flags.length
 takes.forEach(t=>{
   const ok=t.status==="consistent"
   item("takes",seconds(t.start_frame*1000/fps)+" – "+seconds(t.end_frame*1000/fps),ok?"区域相符":"请复看",
