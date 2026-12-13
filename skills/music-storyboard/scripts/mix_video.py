@@ -66,12 +66,15 @@ def measure(profile, begin, end):
     return ((motion[b]-motion[k])/max(1,b-k), (dark[b]-dark[a])/(b-a), jumps[b]-jumps[k])
 
 
-def render(temp, dest, paths, sources, shots, wav, size, fps, fit, duration):
+def framing(size, fit):
     w,h = size
     if fit == "cover":
-        box = f"scale={w}:{h}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={w}:{h}"
-    else:
-        box = f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2"
+        return f"scale={w}:{h}:force_original_aspect_ratio=increase:force_divisible_by=2,crop={w}:{h}"
+    return f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2"
+
+
+def render(temp, dest, paths, sources, shots, wav, size, fps, fit, duration):
+    box = framing(size, fit)
     seq = []
     for n, shot in enumerate(shots):
         name = f"shot{n:05}.mp4"

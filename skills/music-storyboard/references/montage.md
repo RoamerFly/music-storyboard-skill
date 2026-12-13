@@ -17,6 +17,7 @@
 | 每句换镜并贴合歌词 | `--mode lyrics --guide guide.json --review work`，用校时后的句首和画面标签 |
 | 节奏切镜，画面跟随意境 | `--mode hybrid --guide guide.json`，可配 `--review work`。鼓点切镜同时按剧情选画面用 `--mode drums --match --guide guide.json` |
 | 某个动作必须踩中时刻，允许镜头不断 | 在 guide 的 anchors 写成片目标时刻和素材内的动作时刻，独立于切镜 |
+| 已有回片，动作实际时间未知 | 按[回片动作校时与复核](visual-review.md)设置 detections，测量并移动剧情入点。主唱可加 mouth_roi 对照原片 |
 
 自动切点默认最短镜头 350 ms，用 `--min-shot 800` 放缓，快速踩点可缩短。若明确要求每个鼓点都切，检查实际切点是否被最短镜长过滤。明确要求分段变速感时先听辨并分段挑切点，合并成一份 `--cuts`，保持画面原速。用户仅要求字幕时可传校订记录，rhythm、drums 默认不会据此选镜。
 

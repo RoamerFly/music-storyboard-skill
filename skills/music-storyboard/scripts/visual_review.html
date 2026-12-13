@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>动作复核 · 音乐分镜</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101419;color:#f1f5f7;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:0 auto;padding:28px 24px}
+header,nav,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #36414c;padding-bottom:14px;margin-bottom:22px}
+h1,h2,p{margin:0}h1{font-size:22px}h2{font-size:16px;margin:0 0 12px}
+article{display:grid;grid-template-columns:minmax(300px,1fr) minmax(360px,1.07fr);gap:32px}
+video{background:#080a0c;display:block;width:100%;height:min(63vh,630px);border-radius:10px;object-fit:contain}
+aside{align-self:start;position:sticky;top:12px}
+nav{justify-content:center;margin:12px 0;gap:6px}
+button,select{appearance:auto;color:inherit;font:inherit;background:#1b232d;border:1px solid #344353;border-radius:7px;padding:7px 11px;cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:#83e6cf;background:#162e30}
+button:focus-visible,select:focus-visible{outline:2px solid #83e6cf}
+.item{display:block;width:100%;text-align:left;margin:0 0 9px;padding:14px 16px;overflow-wrap:anywhere}
+.line{justify-content:space-between;gap:4px}
+.muted,p,small{color:#abb9c8;font-size:13px}
+.ok,output{color:#83e6cf}.warn{color:#ffbf7e}
+small{display:block;margin-top:6px}section+section{margin-top:24px}
+output{display:block;text-align:center;padding:6px 0}
+@media(max-width:780px){main{padding:14px}article{display:block}aside{position:static}video{height:43vh}nav,button,select{font-size:13px}nav{margin:4px 0 20px}nav button,select{padding:6px 8px}header{margin-bottom:12px}h1{font-size:19px}}
+</style>
+<main>
+<header><h1>音乐分镜　<span class="muted">/　动作复核</span></h1><span id="summary"></span></header>
+<article><aside>
+<video controls preload="auto" playsinline src="混剪.mp4"></video>
+<output id="time"></output>
+<nav><button id="prev">上一帧</button><button id="next">下一帧</button>
+<button id="replay">回放选段</button><select id="rate" aria-label="播放速度">
+<option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option></select></nav>
+</aside>
+<div>
+<section id="events"><h2>动作落点</h2></section>
+<section id="takes"><h2>主唱镜头</h2></section>
+<section><p>点击动作定位到目标帧，回放可看前后各约一秒。负值表示画面提前。偏差按成片区域内的信号转折计算，语义仍需目视确认。</p>
+<p>主唱检查对照原片与成片的指定区域。画面相符无法证明逐字口型正确。</p></section>
+</div></article></main>
+<script type="application/json" id="data">__REVIEW__</script>
+<script>
+const $=id=>document.getElementById(id), video=document.querySelector("video")
+const {fps,events,singer_regions:takes}=JSON.parse($("data").textContent)
+let selected,stopAt=null
+const seconds=ms=>(ms/1000).toFixed(3)+" s"
+function pauseAt(frame){
+  stopAt=null
+  video.pause()
+  video.currentTime=Math.min(video.duration-.001,Math.max(0,(frame+.25)/fps))
+}
+function item(list,label,status,detail,frame,begin,end,ok){
+  const btn=document.createElement("button"), line=document.createElement("div")
+  btn.className="item"
+  const title=document.createElement("strong"), tag=document.createElement("span"), info=document.createElement("small")
+  title.textContent=label
+  tag.className=ok?"ok":"warn"
+  tag.textContent=status
+  info.textContent=detail
+  line.className="line"
+  line.append(title,tag)
+  btn.append(line,info)
+  $(list).append(btn)
+  btn.onclick=()=>{
+    if(selected)selected.btn.setAttribute("aria-pressed","false")
+    btn.setAttribute("aria-pressed","true")
+    selected={btn,begin,end}
+    if(video.readyState)pauseAt(frame)
+  }
+}
+events.sort((a,b)=>a.target_frame-b.target_frame).forEach(e=>{
+  const ok=e.status==="matched"&&!e.word_review
+  const error=e.error_ms==null?"未确认":(e.error_ms>0?"+":"")+Math.round(e.error_ms)+" ms"
+  const mark=e.rule.word?" · "+e.rule.word:""
+  const detail="原片 "+seconds(e.source_ms)+"　目标 "+seconds(e.target_ms)+"　成片 "+(e.output_ms==null?"待核":seconds(e.output_ms))
+  item("events",e.rule.name+mark,(e.word_review?"待复听 · ":ok?"":"待核 · ")+error,detail,e.target_frame,e.target_frame/fps-1,e.target_frame/fps+1,ok)
+})
+takes.forEach(t=>{
+  const ok=t.status==="consistent"
+  item("takes",seconds(t.start_frame*1000/fps)+" – "+seconds(t.end_frame*1000/fps),ok?"区域相符":"请复看",
+    "对照 "+t.compared_frames+" 帧　可见变化 "+t.changed_pairs+" 对相邻帧",t.start_frame,t.start_frame/fps,t.end_frame/fps,ok)
+})
+$("events").hidden=!events.length
+$("takes").hidden=!takes.length
+$("summary").textContent=events.length+" 个动作　"+takes.length+" 段主唱　"+fps+" fps"
+const current=()=>Math.min(Math.round(video.duration*fps)-1,Math.floor(video.currentTime*fps+1e-5))
+$("prev").onclick=()=>pauseAt(current()-1)
+$("next").onclick=()=>pauseAt(current()+1)
+$("rate").onchange=e=>video.playbackRate=Number(e.target.value)
+$("replay").onclick=()=>{
+  if(!selected)return
+  stopAt=selected.end
+  video.currentTime=Math.max(0,selected.begin)
+  video.play().catch(()=>{stopAt=null})
+}
+video.onpause=()=>{stopAt=null}
+video.onerror=()=>{$("time").textContent="请将此页和混剪.mp4 放在同一目录，用支持 H.264 的浏览器打开。"}
+function update(){
+  if(video.readyState){
+    if(stopAt!==null&&video.currentTime>=stopAt)video.pause()
+    $("time").textContent="帧 "+current()+"　/　"+seconds(current()*1000/fps)
+  }
+  requestAnimationFrame(update)
+}
+const init=()=>document.querySelector(".item")?.click()
+if(video.readyState)init()
+else video.addEventListener("loadedmetadata",init,{once:true})
+update()
+</script>
+</html>

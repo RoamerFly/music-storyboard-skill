@@ -65,10 +65,13 @@ def words_for(a,b,rows,themes):
     return weighted
 
 
-def plan(frames, fps, score, guide, sources, profiles, rows, semantic, allow_reuse, sync=None):
+def plan(frames, fps, score, guide, sources, profiles, rows, semantic, allow_reuse, sync=None,
+         detected=()):
     sync = sync or {}
     duration = score["duration_ms"]
     clips,themes,anchors = checked(guide,sources,duration)
+    # Preserve sub-millisecond frame positions from measured events until rendering.
+    anchors.extend(detected)
     if semantic and (not (themes or rows) or not any(t for _,_,_,t in clips)):
         raise ValueError("语义选镜需要素材标签和时间歌词或分段主题，请先看抽帧并填写 --guide")
     if themes and not semantic:

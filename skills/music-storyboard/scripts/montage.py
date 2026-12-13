@@ -14,6 +14,7 @@ import performance
 import subtitles
 import karaoke
 import stems
+import visual_cues
 from score import source_digest
 
 
@@ -38,7 +39,7 @@ def parser():
     p.add_argument("--min-shot",type=int,default=350,help="minimum automatic shot length")
     p.add_argument("--bpm",type=float,help="fixed tempo for rhythm or hybrid")
     p.add_argument("--phase",type=int,help="first beat offset for explicit BPM")
-    p.add_argument("--guide",type=Path,help="allowed spans, tags, themes, singer takes and action anchors")
+    p.add_argument("--guide",type=Path,help="allowed spans, tags, themes, singer takes, anchors and visual detections")
     p.add_argument("--singer-offset",help="single performance take: auto or video ms at clip zero")
     p.add_argument("--lrc",type=Path,help="source-relative timed lyrics")
     p.add_argument("--review",type=Path,help="folder containing lyrics-review.json")
@@ -109,6 +110,13 @@ def run(args):
     if not isinstance(guide,dict):
         raise ValueError("guide 必须是 JSON 对象")
     singers = guide.pop("singers",[])
+    rules = guide.pop("detections",[])
+    mouths = {}
+    if not isinstance(singers,list):
+        raise ValueError("singers 应为数组")
+    for take in singers:
+        if isinstance(take,dict) and "mouth_roi" in take:
+            mouths[take["id"]] = visual_cues.region(take.pop("mouth_roi"))
     if args.singer_offset is not None:
         if singers:
             raise ValueError("请勿重复指定歌手镜头")
@@ -154,10 +162,12 @@ def run(args):
             details["basis"]="isolated_drum_attacks"
         frames,sync = performance.resolve(singers,paths,wav,duration,args.fps,frames,args.cuts is not None)
         details["cut_frames"] = frames[1:-1]
+        params = (size,args.fps,args.fit)
+        detected,events = visual_cues.locate(rules,paths,sources,params,words,duration,sync)
         profiles = {src["id"]:mix_video.profile(path,src["stream"])
                     for src,path in zip(sources,paths)}
-        shots = mix_plan.plan(frames,args.fps,s,guide,sources,profiles,rows,semantic,args.allow_reuse,sync)
-        warnings = []
+        shots = mix_plan.plan(frames,args.fps,s,guide,sources,profiles,rows,semantic,args.allow_reuse,sync,detected)
+        warnings = [f"{e['rule']['name']} 的目标字头待复听" for e in events if e["word_review"]]
         if semantic and not any(shot["matched"] for shot in shots):
             raise ValueError("所有镜头均无语义命中，请对照抽帧补充标签或分段主题")
         if semantic:
@@ -166,8 +176,6 @@ def run(args):
                 warnings.append(f"以下起点没有语义匹配，按动静与可用范围选镜 / {missing} ms")
         if len(paths)>1 and len({shot["id"] for shot in shots})==1:
             warnings.append("本次只选中一个来源，请核对可用区间和硬性要求")
-        for msg in warnings:
-            print(msg)
         record = dict(version=1,audio=args.audio.name,source_start_ms=args.start,duration_ms=duration,
                       fps=args.fps,size=size,fit=args.fit,mode=args.mode,semantic=semantic,
                       timing=details,singers=sync,sources=sources,shots=shots,warnings=warnings,
@@ -180,6 +188,15 @@ def run(args):
                 extra = karaoke.dialogues(words,*size) if words and args.burn_lyrics else []
                 mv_text.overlay(tmp,ready/"混剪.mp4",size,duration,args.title,args.artist,
                                 rows if args.burn_lyrics and not extra else [],args.fps,extra)
+        if events or mouths:
+            checks = []
+            if not args.plan_only:
+                checks,notes = visual_cues.verify(ready,paths,sources,params,shots,events,mouths)
+                warnings.extend(notes)
+            visual_cues.evidence(ready,events,checks,shots,args.fps,not args.plan_only)
+            record["visual_review"] = "动作核验.json"
+        for msg in warnings:
+            print(msg)
         record["overlay"] = dict(title=args.title,artist=args.artist,lyrics=args.burn_lyrics,
                                  karaoke=bool(words and args.burn_lyrics))
         write_plan(ready,record,[] if args.no_srt else rows)

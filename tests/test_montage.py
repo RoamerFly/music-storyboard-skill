@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT/"skills/music-storyboard/scripts"))
 import montage
 import mix_video
 import mix_timing
+import visual_cues
 
 
 class Montage(unittest.TestCase):
@@ -91,6 +92,70 @@ class Montage(unittest.TestCase):
         self.assertFalse((path/"混剪.mp4").exists())
         self.assertTrue((path2/"歌词字幕.srt").exists())
         self.assertGreaterEqual(len(x["shots"]),4)
+
+    def test_detect_then_verify_mixed_fps(self):
+        # A 25 fps source, 30 fps output and a search window away from zero.
+        self.guide = self.folder/"flash.json"
+        guide = {"detections":[{"name":"灯光</script>","id":1,"ms":2500,"window_ms":[1200,1900],
+                  "roi":[.1,.2,.9,.8],"rgb":[[220,220,220],[255,255,255]],
+                  "threshold":.5,"edge":"enter"}],
+                 "singers":[{"id":2,"offset_ms":0,"ranges":[[0,2000]],
+                             "mouth_roi":[.3,.4,.7,.6]}]}
+        self.guide.write_text(json.dumps(guide),encoding="utf8")
+        path,plan = self.edit("--cuts","2000","--guide",self.guide)
+        review = json.loads((path/plan["visual_review"]).read_text(encoding="utf8"))
+        ev = review["events"][0]
+        self.assertEqual((ev["source_frame"],ev["target_frame"]),(48,75))
+        self.assertEqual(ev["status"],"matched")
+        self.assertLessEqual(abs(ev["output_frame"]-75),1)
+        self.assertTrue((path/ev["sheet"]).stat().st_size>100)
+        self.assertNotIn("灯光</script>",(path/"动作复核.html").read_text(encoding="utf8"))
+        self.assertEqual(ev["sheet_frames"][2],75)
+        self.assertEqual(review["singer_regions"][0]["compared_frames"],60)
+        self.assertEqual(review["singer_regions"][0]["status"],"review")  # frozen blue
+        self.assertTrue(plan["warnings"])
+        guide["detections"][0]["edge"] = "exit"
+        self.guide.write_text(json.dumps(guide),encoding="utf8")
+        path,plan = self.edit("--cuts","2000","--guide",self.guide,"--plan-only")
+        review = json.loads((path/plan["visual_review"]).read_text(encoding="utf8"))
+        self.assertFalse(review["rendered"])
+        self.assertFalse((path/"动作复核.html").exists())
+        self.assertEqual(review["events"][0]["source_frame"],52)
+        self.assertEqual(review["events"][0]["status"],"planned")
+        self.assertNotIn("output_frame",review["events"][0])
+
+    def test_missing_or_ambiguous_visual_evidence(self):
+        self.guide = self.folder/"missing.json"
+        rule = {"id":2,"name":"闪光","ms":2500,"edge":"enter","threshold":.1,
+                "roi":[0,0,1,1]}
+        self.guide.write_text(json.dumps({"detections":[rule]}),encoding="utf8")
+        with self.assertRaisesRegex(ValueError,"检出 0"):
+            self.edit("--cuts","2000","--guide",self.guide)
+        self.assertFalse(self.out.exists())
+        rule.update(id=1,hold=1)
+        self.guide.write_text(json.dumps({"detections":[rule]}),encoding="utf8")
+        with self.assertRaisesRegex(ValueError,"检出 2"):
+            self.edit("--cuts","2000","--guide",self.guide)
+        rule["window_ms"] = [1400,1700]
+        self.guide.write_text(json.dumps({"detections":[rule]}),encoding="utf8")
+        _,plan = self.edit("--cuts","2000","--guide",self.guide,"--plan-only")
+        self.assertEqual(plan["shots"][1]["in_ms"],1100)
+        rule["file"] = "wrong.mp4"
+        self.guide.write_text(json.dumps({"detections":[rule]}),encoding="utf8")
+        with self.assertRaisesRegex(ValueError,"文件名"):
+            self.edit("--cuts","2000","--guide",self.guide)
+        self.assertFalse((self.folder/"out-v02").exists())
+
+    def test_threshold_and_word_selection(self):
+        self.assertEqual(visual_cues.transitions([0,0,1,0,0,1,1,0,0,1,1],"enter",.4,2),[5,9])
+        for roi in ([0,0,0,1],[-.1,0,1,1],[0,0,1,True]):
+            with self.assertRaises(ValueError):
+                visual_cues.region(roi)
+        words = {"lines":[{"text":"看，看看","words":[{"ms":50},{"ms":210,"review":True},{"ms":425}]}]}
+        with self.assertRaisesRegex(ValueError,"occurrence"):
+            visual_cues.target({"word":"看"},words)
+        self.assertEqual(visual_cues.target({"word":"看","occurrence":2},words),(210,True))
+        self.assertEqual(visual_cues.target({"word":"看看","occurrence":2},words),(210,True))
 
     def test_kicks_not_high_notes(self):
         hits = mix_timing.bass_hits(self.song)[:4]
