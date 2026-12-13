@@ -15,6 +15,7 @@ import subtitles
 import karaoke
 import stems
 import visual_cues
+import semantic_events
 from score import source_digest
 
 
@@ -40,6 +41,7 @@ def parser():
     p.add_argument("--bpm",type=float,help="fixed tempo for rhythm or hybrid")
     p.add_argument("--phase",type=int,help="first beat offset for explicit BPM")
     p.add_argument("--guide",type=Path,help="allowed spans, tags, themes, singer takes, anchors and visual detections")
+    p.add_argument("--events",type=Path,help="directory containing index.json and reviewed events.json")
     p.add_argument("--singer-offset",help="single performance take: auto or video ms at clip zero")
     p.add_argument("--lrc",type=Path,help="source-relative timed lyrics")
     p.add_argument("--review",type=Path,help="folder containing lyrics-review.json")
@@ -164,10 +166,17 @@ def run(args):
         details["cut_frames"] = frames[1:-1]
         params = (size,args.fps,args.fit)
         detected,events = visual_cues.locate(rules,paths,sources,params,words,duration,sync)
+        warnings = []
+        if args.events:
+            extra_anchors,extra_events,notes,observations = semantic_events.read(
+                args.events,paths,args.fps,words,duration,sync)
+            detected.extend(extra_anchors)
+            events.extend(extra_events)
+            warnings.extend(notes)
         profiles = {src["id"]:mix_video.profile(path,src["stream"])
                     for src,path in zip(sources,paths)}
         shots = mix_plan.plan(frames,args.fps,s,guide,sources,profiles,rows,semantic,args.allow_reuse,sync,detected)
-        warnings = [f"{e['rule']['name']} 的目标字头待复听" for e in events if e["word_review"]]
+        warnings.extend(f"{e['rule']['name']} 的目标字头待复听" for e in events if e["word_review"])
         if semantic and not any(shot["matched"] for shot in shots):
             raise ValueError("所有镜头均无语义命中，请对照抽帧补充标签或分段主题")
         if semantic:
@@ -182,6 +191,8 @@ def run(args):
                       subtitle_status=status,rendered=not args.plan_only)
         ready = tmp/"ready"
         ready.mkdir()
+        if args.events:
+            record["observations"] = observations
         if not args.plan_only:
             mix_video.render(tmp,ready/"混剪.mp4",paths,sources,shots,wav,size,args.fps,args.fit,duration)
             if args.title or args.artist or args.burn_lyrics:
@@ -191,7 +202,8 @@ def run(args):
         if events or mouths:
             checks = []
             if not args.plan_only:
-                checks,notes = visual_cues.verify(ready,paths,sources,params,shots,events,mouths)
+                checks,notes = visual_cues.verify(ready,paths,sources,params,shots,events,mouths,
+                                                 semantic_events.match)
                 warnings.extend(notes)
             visual_cues.evidence(ready,events,checks,shots,args.fps,not args.plan_only)
             record["visual_review"] = "动作核验.json"

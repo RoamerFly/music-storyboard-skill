@@ -161,7 +161,7 @@ def locate(rules, paths, sources, params, words, duration, sync):
     return anchors,events
 
 
-def verify(ready, paths, sources, params, shots, events, mouths):
+def verify(ready, paths, sources, params, shots, events, mouths,match_frame=None):
     video = ready/"混剪.mp4"
     size,fps,fit = params
     notes,checks = [],[]
@@ -172,7 +172,10 @@ def verify(ready, paths, sources, params, shots, events, mouths):
         radius = max(round(fps*.35),rule.get("hold",2)+2)
         first = max(shot["start_frame"],n-radius)
         end = min(shot["end_frame"],n+radius+1)
-        hits,_ = scan(video,0,params,rule,first,end)
+        if event.get("method")=="reviewed_frame":
+            hits = match_frame(video,paths,sources,params,event,first,end)
+        else:
+            hits,_ = scan(video,0,params,rule,first,end)
         event.update(output_candidates=hits,status="review")
         if len(hits)==1:
             measured = hits[0]*1000/fps
