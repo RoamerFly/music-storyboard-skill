@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音乐分镜</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111716;color:#f6f2e8;font:16px/1.75 "Microsoft YaHei UI",sans-serif;--lime:#dcfc8b;--gray:#a6b4b0;--line:#38433e}
+main{width:min(1100px,90%);margin:auto;padding:4vh 0 48px}
+header,nav,.top{display:flex;align-items:center;justify-content:space-between;gap:18px}
+header{color:var(--lime);letter-spacing:2px;border-bottom:1px solid var(--line);padding-bottom:12px}
+small,.tag,header,output{font:14px/1.6 Consolas,monospace}small,.tag{color:var(--gray)}
+h1{font:600 clamp(32px,4vw,56px)/1.24 SimSun,serif;margin:26px 0 6px}p{margin:0;color:#c9d1ca}nav{margin:26px 0 18px;justify-content:flex-start}output{font-size:22px}button{font:inherit;font-size:15px;border:1px solid var(--line);background:transparent;border-radius:6px;padding:7px 16px;color:inherit;cursor:pointer;transition:.16s}
+button:hover{background:#2c3931;border-color:var(--lime);transform:translateY(-2px)}button:active{transform:translateY(1px)}button:focus-visible,#track:focus-within{outline:2px solid #ffc796}
+#play{background:var(--lime);color:#152416;font-weight:bold;min-width:93px}#track{position:relative;height:106px;background:#1c2522;overflow:hidden}
+canvas,#seek{position:absolute;inset:0;width:100%;height:100%}#seek{cursor:pointer;opacity:0;margin:0}#head{pointer-events:none;position:absolute;top:0;height:100%;width:2px;background:#fff}
+#tabs{display:flex;gap:2px;margin-top:3px;overflow:auto}#tabs button{min-width:0;border:0;background:#28342f;border-radius:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 12px}
+#tabs button[aria-current=true]{color:var(--lime);box-shadow:inset 0 3px var(--lime);background:#354333}
+#tabs button:hover{background:#3a493e}.columns{display:grid;grid-template-columns:4fr 6fr;margin-top:32px;gap:5%}
+h2{margin:0;font-size:19px;font-weight:500}#events{margin-top:16px}#events button{display:grid;width:100%;grid-template-columns:68px 1fr;padding:12px 0;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;color:#c2cec6}#events button[aria-current=true]{color:var(--lime)}
+time{font:16px/1.8 Consolas,monospace;color:var(--lime)}#prompt{margin-top:16px;white-space:pre-line;font-size:16px;line-height:1.9;overflow-wrap:anywhere}#why{margin-top:14px;color:var(--gray);font-size:15px}
+#copy{color:var(--lime);font-size:14px}#note{margin-left:auto;text-align:right;font-size:13px}
+@media(max-width:740px){.columns{display:block}section{margin-top:24px}#note{display:none}main{padding-top:24px}#tabs button{font-size:14px;padding:10px 6px}nav{gap:12px}output{font-size:18px}header{font-size:13px}#track{height:75px}}
+@media(prefers-reduced-motion:no-preference){main{animation:show .4s ease-out}@keyframes show{from{opacity:0;transform:translateY(6px)}}}
+#hero{display:flex;align-items:center;gap:24px;margin-top:22px}
+#hero h1{margin-top:0}
+#pic{width:clamp(94px,13vw,144px);height:auto;border-radius:8px}
+#line{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px;margin-top:12px}
+#lyric{font-size:clamp(16px,2vw,22px);letter-spacing:.04em;color:#ffc796}
+#all{color:var(--lime);flex:none}
+#events button{font-size:15px;line-height:1.65;padding:9px 0}
+#tabs{gap:0}#tabs button{padding:10px 0;text-indent:10px}
+@media(max-width:740px){#hero{gap:12px}#hero p{font-size:14px}#hero h1{font-size:24px}#all{padding:7px 10px;font-size:14px}#line{gap:6px}}
+</style>
+<main>
+<header><strong>音乐分镜</strong><small id="summary"></small></header>
+<div id="hero"><img id="pic" hidden alt="角色参考图"><div><h1 id="title"></h1><p id="arc"></p></div></div>
+<audio id="sound" preload="auto" src="data:audio/wav;base64,__WAV__"></audio>
+<nav><button id="play">播放</button><output id="clock"></output><small id="note">柱高表示音量，橙线标记画面动作。点击时间线试听。</small></nav>
+<div id="track"><canvas aria-hidden="true"></canvas><i id="head"></i><input type="range" min="0" step="1" id="seek" value="0" aria-label="播放位置（毫秒）"></div>
+<div id="tabs" aria-label="跳转到镜头"></div>
+<div id="line"><span id="lyric"></span><button id="all">复制整段提示词</button></div>
+<textarea id="manual" hidden readonly aria-label="待复制的提示词" style="width:100%;height:120px"></textarea>
+<div class="columns">
+<section><div class="top"><h2>画面落点</h2><small>选段时间 / 秒</small></div><div id="events"></div><p id="why"></p></section>
+<section><div class="top"><h2 id="shot"></h2><button id="copy">复制提示词</button></div><p id="prompt"></p></section>
+</div></main>
+<script>
+const data=__PROJECT__, $=id=>document.getElementById(id), audio=$('sound'), seek=$('seek'), total=data.duration;
+const sec=t=>(t/1000).toFixed(2), no=i=>String(i+1).padStart(2,'0');
+let active=-1, raf;
+$('title').textContent=document.title=data.title;
+$('arc').textContent=data.arc;
+if(data.picture){$('pic').src=data.picture;$('pic').hidden=false}
+$('summary').textContent=data.shots.length+' 镜  /  '+sec(total)+' s';
+seek.max=total;
+function jump(ms){audio.currentTime=ms/1000;update()}
+data.shots.forEach((s,i)=>{
+ const b=document.createElement('button');b.textContent=no(i)+'  '+s.name;
+ b.style.flex=(s.end-s.start)+' 1 0px';b.title=sec(s.start)+' – '+sec(s.end)+' s';
+ b.onclick=()=>jump(s.start);$('tabs').append(b);
+});
+function draw(){
+ const canvas=document.querySelector('canvas'),w=canvas.width=canvas.clientWidth*2,h=canvas.height=canvas.clientHeight*2,c=canvas.getContext('2d');
+ const bw=w/data.levels.length;c.fillStyle='#86aa97';
+ data.levels.forEach((v,i)=>{let a=Math.max(2,v*h*.48);c.fillRect(i*bw,h/2-a,Math.max(1,bw*.78),a*2)});
+ c.fillStyle='#ffc28a';data.shots.forEach(s=>s.events.forEach(e=>c.fillRect(w*e.ms/total,0,3,h)));
+}
+function update(){
+ const t=Math.round(audio.currentTime*1000);
+ const lyric=data.lyrics.findLast(l=>l.ms<=t && t<(l.end_ms??total))?.text||'';
+ if($('lyric').textContent!==lyric)$('lyric').textContent=lyric;
+ $('clock').textContent=sec(t)+' / '+sec(total);seek.value=t;$('head').style.left='calc('+Math.min(100,t/total*100)+'% - 1px)';
+ let i=data.shots.findIndex(s=>t<s.end);if(i<0)i=data.shots.length-1;
+ const s=data.shots[i];
+ if(active!==i){
+  active=i;
+  Array.from($('tabs').children).forEach((b,j)=>b.setAttribute('aria-current',i===j));
+  $('shot').textContent=s.name+' · '+sec(s.end-s.start)+' 秒';
+  $('why').textContent=s.why;$('prompt').textContent=s.prompt;$('copy').textContent='复制提示词';
+  $('events').replaceChildren();
+  s.events.forEach(e=>{let b=document.createElement('button'),a=document.createElement('time');a.textContent=sec(e.ms);
+  b.append(a,document.createTextNode(e.action));b.onclick=()=>jump(e.ms);$('events').append(b)});
+ }
+ Array.from($('events').children).forEach((b,j)=>b.setAttribute('aria-current',s.events[j].ms<=t && (!s.events[j+1]||s.events[j+1].ms>t)));
+}
+function tick(){update();if(!audio.paused)raf=requestAnimationFrame(tick)}
+$('play').onclick=async()=>{if(audio.paused){try{await audio.play()}catch{$('play').textContent='无法播放'}}else audio.pause()};
+audio.onplay=()=>{$('play').textContent='暂停';cancelAnimationFrame(raf);tick()};
+audio.onpause=()=>{$('play').textContent='播放';update()};
+seek.oninput=()=>jump(Number(seek.value));
+async function copyText(btn,txt,label){
+ const field=$('manual');field.hidden=true;
+ try{await navigator.clipboard.writeText(txt);btn.textContent='已复制'}
+ catch{field.hidden=false;field.value=txt;field.select();btn.textContent='请手动复制'}
+ setTimeout(()=>btn.textContent=label,1800);
+}
+$('copy').onclick=()=>copyText($('copy'),$('prompt').textContent,'复制提示词');
+$('all').onclick=()=>copyText($('all'),data.full,'复制整段提示词');
+window.onresize=draw;draw();update()
+</script></html>

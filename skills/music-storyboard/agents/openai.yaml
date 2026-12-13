@@ -1,0 +1,4 @@
+interface:
+  display_name: "音乐分镜"
+  short_description: "核对官方歌词并选取高潮，交付分时视频提示词、配乐和同步字幕"
+  default_prompt: "请用 $music-storyboard 从这首歌里选 15 秒高潮，根据参考图设计动作，核对官方歌词，交付纯视觉提示词、配乐和同步 SRT 字幕。"
