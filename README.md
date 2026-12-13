@@ -31,7 +31,15 @@ python skills/music-storyboard/scripts/montage.py song.wav take.mp4 --singer-off
 
 > 用 $music-storyboard 把主唱和剧情两条视频剪成一支 MV。让花瓣落在手心时对上“落”字，路灯亮起时对上最后一拍。切回主唱时接着原来的演唱，给我一份可以逐帧看的结果。
 
-助手先看素材，选出能看清动作的区域。脚本从颜色进出或局部运动测出转折时刻，按指定毫秒或歌词字头移动剧情镜头入点，保留主唱时间线。成片导出后再解码核对，记录提前或延后多少毫秒。一个区域里出现多个相似动作、动作缺失或镜头长度不足时，会提示复查。
+助手先看带帧号的画面索引，逐帧确认动作、表情和运镜。剪辑器将确认帧对准指定毫秒或歌词字头，保留主唱时间线。成片导出后再次解码找回目标画面。对适合测量的道具、灯光或局部运动，也可以使用区域检测。素材变更、动作缺失或时间冲突时会提示复查。
+
+**先看回片**　以下命令不需要预设颜色、坐标或额外 API Key。它会定期抽帧，保留变化峰值和变化前的画面，并在第二段素材的指定区间逐帧取样。宿主看图确认语义，再用 `montage.py --events` 接入混剪。
+
+```bash
+python skills/music-storyboard/scripts/event_index.py singer.mp4 story.mp4 --fps 24 --detail 2:1100:1600 --out build/index
+```
+
+**再听看主唱**　对浅色面部的正面卡通角色，可用 `--check-vocals` 将嘴部轮廓变化与同段人声干轨对照，列出疑似闭口、弱声张嘴及遮挡片段。点击复核页上的疑点即可慢放。该检查不自动重绘嘴型。详见[语义事件与演唱复核流程](skills/music-storyboard/references/event-index.md)。
 
 在 **动作复核.html** 选择动作或主唱片段，慢放并逐帧检查。页面和混剪.mp4 放在同一目录即可本地使用。**动作核验.json** 保存检测条件和实测偏差，另附动作前后对照图。嘴部区域检查用于发现错帧与静止风险，仍需要听看确认口型。离线测量使用 FFmpeg，画面理解和区域选择由助手完成。参见[操作示例与限制](skills/music-storyboard/references/visual-review.md)。
 
@@ -241,9 +249,11 @@ python tests/test_flow.py -v
 python tests/test_montage.py -v
 python tests/test_performance.py -v
 python tests/test_vocals.py -v
+python tests/test_event_index.py -v
+python tests/test_vocal_review.py -v
 python experiments/phrase_windows.py
 ```
 
 核心测试在临时目录合成测试音频。可选浏览器检查需先运行示例，并安装 Python Playwright 和 Chrome，再执行 `python tests/check_player.py`。
 
-导出带动作核验的成片后，可用 `python tests/check_visual_review.py 成片目录` 验证离线跳转、逐帧和慢放。下一步评估不同镜头下的测量误差、漏检与角色连续性。参见[实验条件、初步结果和验收标准](docs/ROADMAP.md)。
+导出带动作核验的成片后，可用 `python tests/check_visual_review.py 成片目录` 验证离线跳转、逐帧和慢放。参见[当前计划](计划书.md)、[验证进度](进度.md)和[长期路线图](docs/ROADMAP.md)。

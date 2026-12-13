@@ -62,6 +62,8 @@ python scripts/montage.py song.wav take.mp4 story.mp4 --length 8000 --guide guid
 
 ## 已有视频需要重绘嘴型
 
+如果只需找出疑似不合拍的二次元主唱片段，可先做[卡通嘴部开合和干声复核](event-index.md)。检查结果保留原始时间，不自动驱动重绘。
+
 仅用户要求改变嘴部动作时使用。实验性本地适配器需要带 LatentSync 支持的 audiocpp_cli 和用户本地已有的 LatentSync GGUF 权重。不要默认下载、发送媒体或使用收费服务。推理前检查权重、设备和输出空间。没有后端时交付逐镜材料，明确尚未重绘。多人、强遮挡、卡通脸和剧烈侧转需要单独评估。
 
 ```powershell

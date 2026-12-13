@@ -8,7 +8,7 @@ import visual_cues
 def read(folder,paths,fps,words,duration,sync):
     index = json.loads((folder/"index.json").read_text(encoding="utf-8-sig"))
     records = json.loads((folder/"events.json").read_text(encoding="utf-8-sig"))
-    if (index.get("version")!=1 or index.get("fps")!=fps or
+    if (not isinstance(index,dict) or index.get("version")!=1 or index.get("fps")!=fps or
             len(index["sources"])!=len(paths) or not isinstance(records,list) or not records):
         raise ValueError("请检查事件索引版本、帧率、素材数量和 events.json")
     evidence = {}
@@ -33,7 +33,8 @@ def read(folder,paths,fps,words,duration,sync):
         if status!="confirmed":
             if active:
                 raise ValueError(f"{name} 未确认，不能用于校时")
-            notes.append(f"{name} {status}，保留记录，未用于剪辑")
+            reason = "未出现" if status=="missing" else "有歧义"
+            notes.append(f"{name} {reason}，保留记录，未用于剪辑")
             continue
         frame = item.get("frame")
         src = index["sources"][idx-1]

@@ -173,7 +173,10 @@ def verify(ready, paths, sources, params, shots, events, mouths,match_frame=None
         first = max(shot["start_frame"],n-radius)
         end = min(shot["end_frame"],n+radius+1)
         if event.get("method")=="reviewed_frame":
-            hits = match_frame(video,paths,sources,params,event,first,end)
+            # A nearby frame can look similar even if the reviewed frame was trimmed.
+            included = (shot["id"]==rule["id"] and
+                        shot["in_ms"]-.001<=event["source_ms"]<shot["out_ms"])
+            hits = match_frame(video,paths,sources,params,event,first,end) if included else []
         else:
             hits,_ = scan(video,0,params,rule,first,end)
         event.update(output_candidates=hits,status="review")
