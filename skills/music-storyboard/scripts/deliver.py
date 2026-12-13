@@ -2,13 +2,13 @@
 import argparse
 import itertools
 from pathlib import Path
-import re
 import subprocess
 import tempfile
 
 import direct
 import highlights
 import subtitles
+from score import source_digest
 
 
 def visual_prompt(score, plan):
@@ -21,13 +21,7 @@ def visual_prompt(score, plan):
         blocks.append("\n".join(lines))
     result = "\n\n".join(blocks) + "\n"
     direct.require(not direct.SOUND_CUE.search(result), "提示词中仍含声音指令")
-    # Do not copy full timed lyric lines verbatim into the visual prompt.
-    compact = lambda text: re.sub(r"[\W_]", "", text).casefold()
-    prompt = compact(result)
-    for line in score.get("lrc", []):
-        words = compact(line["text"])
-        if len(words) >= 6 and words in prompt:
-            raise ValueError("提示词复述了整句歌词，请改写成一个可见动作")
+    direct.check_lyrics(score, result)
     return result
 
 
@@ -35,6 +29,8 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0):
     score = direct.read(work / "score.json")
     if not audio.is_file() or audio.name != score["source"]:
         raise ValueError("原始文件与分析记录不匹配，请确认歌曲或重新分析")
+    if score.get("source_sha256") and source_digest(audio) != score["source_sha256"]:
+        raise ValueError("同名素材内容已改变，请重新分析并核对歌词时间")
     start, length = score["source_start_ms"], score["duration_ms"]
     if score.get("requested_ms", length) != length:
         raise ValueError("选段超出原曲，请提前起点并重新分析")
@@ -42,7 +38,8 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0):
         raise ValueError("仅支持 wav 或 mp3")
     review = subtitles.read_review(work, score)
     rows = subtitles.cues(score, review)
-    prompt = visual_prompt(subtitles.reviewed_score(score, rows), direct.read(plan or work / "plan.json"))
+    context = subtitles.reviewed_score(score, rows, review)
+    prompt = visual_prompt(context, direct.read(plan or work / "plan.json"))
     if rows and review.get("status", "unverified") == "unverified":
         print("字幕依据本地时间和文本，尚未通过官方来源核对。")
     if not rows and review.get("status") != "instrumental":

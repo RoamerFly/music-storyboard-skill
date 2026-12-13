@@ -78,8 +78,10 @@ def cues(score, review):
     return result
 
 
-def reviewed_score(score, rows):
-    """Only pass the selected, corrected cues to the planning/preview stages."""
+def reviewed_score(score, rows, review=None):
+    """Retain untimed source text if timing is pending, except for instrumentals."""
+    if not rows and (review or {}).get("status") != "instrumental":
+        return dict(score, lrc=[])
     return dict(score, lrc=[dict(ms=a, end_ms=b, text=text) for a,b,text in rows],
                 untimed_text="")
 

@@ -75,6 +75,57 @@ class Flow(unittest.TestCase):
         with self.assertRaises(ValueError):
             direct.compile_plan(self.s,self.p)
 
+    def test_phrase_check_is_optional_and_protects_both_ends(self):
+        data = dict(coverage_start_ms=0, coverage_end_ms=15000, uncertainty_ms=0,
+                    phrases=[dict(ms=1000,end_ms=7000), dict(ms=7600,end_ms=12500)])
+        peak = highlights.shortlist(self.music, 8000, 1)[0]
+        item = highlights.shortlist(self.music, 8000, 1, data)[0]
+        self.assertEqual(peak["start_ms"], item["start_ms"])
+        self.assertNotIn("phrase_check", peak)
+        result = item["phrase_check"]
+        # At zero uncertainty the exact end of the first phrase is a valid cut.
+        self.assertEqual(result["status"], "candidate")
+        self.assertEqual((result["start_ms"], result["end_ms"]), (7000, 15000))
+        data["uncertainty_ms"] = 100
+        guarded = highlights.shortlist(self.music, 8000, 1, data)[0]["phrase_check"]
+        self.assertEqual(guarded["status"], "review")
+        # Check a narrow gap at both ends of a fixed-length window.
+        power = list(range(151))
+        data["phrases"] = [dict(ms=2000,end_ms=4900),dict(ms=5200,end_ms=12900),
+                           dict(ms=13100,end_ms=14800)]
+        data["uncertainty_ms"] = 100
+        checked = highlights.phrase_candidate(power,48,80,highlights.phrase_intervals(data))
+        self.assertEqual((checked["start_ms"],checked["end_ms"]), (5000,13000))
+        data["uncertainty_ms"] = 300
+        self.assertEqual(highlights.phrase_candidate(power,48,80,
+            highlights.phrase_intervals(data))["status"], "review")
+        del data["phrases"][0]["end_ms"]
+        with self.assertRaisesRegex(ValueError, "句首"):
+            highlights.phrase_intervals(data)
+
+    def test_source_content_replacement(self):
+        direct.save(self.out/"score.json",self.s)
+        direct.save(self.out/"plan.json",self.p)
+        other=self.out/self.music.name
+        other.write_bytes(self.music.read_bytes() + b"changed")
+        with self.assertRaisesRegex(ValueError, "同名素材"):
+            deliver.deliver(other,self.out,self.out/"output")
+        self.assertFalse((self.out/"output").exists())
+
+    def test_reject_lyric_quotes_before_preview(self):
+        self.s["lrc"]=[dict(ms=300,text="回家")]
+        self.p["shots"][0]["events"][0]["action"]="招牌上写着“回家”。"
+        with self.assertRaisesRegex(ValueError,"复述"):
+            direct.compile_plan(self.s,self.p)
+        self.p["shots"][0]["events"][0]["action"]="她沿小路回家。"
+        self.assertTrue(direct.compile_plan(self.s,self.p))
+        self.s["untimed_text"]="她沿小路回家"
+        pending = subtitles.reviewed_score(self.s, [], {"status":"unverified"})
+        with self.assertRaisesRegex(ValueError,"复述"):
+            direct.compile_plan(pending,self.p)
+        instrumental = subtitles.reviewed_score(self.s, [], {"status":"instrumental"})
+        self.assertTrue(direct.compile_plan(instrumental,self.p))
+
     def test_api_mock(self):
         (self.out/"excerpt.wav").write_bytes(b"mock")
         img=self.out/"ref.png"
@@ -90,6 +141,8 @@ class Flow(unittest.TestCase):
             self.assertEqual(direct.request_plan(self.out,self.s,img,vid), self.p)
         parts=json.loads(mock.open.call_args[0][0].data)["messages"][0]["content"]
         self.assertEqual([p["type"] for p in parts],["text","input_audio","image_url","video_url"])
+        self.assertNotIn(self.s["source_sha256"], parts[0]["text"])
+        self.assertNotIn(self.s["source"], parts[0]["text"])
 
     def test_visual_ranges_and_private_notes(self):
         self.p["shots"][1]["why"]="随音乐转场"

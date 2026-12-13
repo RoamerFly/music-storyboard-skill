@@ -1,10 +1,11 @@
 """Offline pilot: compare 15 s energy windows with nearby phrase-start candidates.
 
 Synthetic amplitude blocks represent a backing track. Independently specified
-intervals represent vocal activity for scoring only. The selector sees onset
-times, never the end annotations. This is not an evaluation on real songs.
+intervals represent vocal activity. The first comparison uses onsets only.
+The second supplies both ends with a declared uncertainty. Neither tests ASR.
 """
 import array
+import itertools
 import math
 from pathlib import Path
 import statistics
@@ -14,7 +15,7 @@ import wave
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/music-storyboard/scripts"))
-from highlights import shortlist
+from highlights import shortlist, phrase_candidate, phrase_intervals
 
 # Times use 100 ms bins. Each row defines the quiet intervals between phrases
 # indirectly via syllabic group durations, and a separate loudest window.
@@ -65,6 +66,7 @@ def cuts(start, actual):
 
 def main():
     rows = {key: [] for key in ("energy", "aligned", "early 300 ms", "late 300 ms")}
+    checked = {shift: [] for shift in (0, -3, 3)}
     with tempfile.TemporaryDirectory() as folder:
         for name, (peak, actual) in CASES.items():
             best, power = baseline(Path(folder)/"test.wav", peak)
@@ -72,11 +74,24 @@ def main():
             for label, shift in (("aligned", 0), ("early 300 ms", -3), ("late 300 ms", 3)):
                 selected, delta = pick(best, power, [a + shift for a, _ in actual])
                 rows[label].append((cuts(selected, actual), delta))
+                timing = phrase_intervals({
+                    "coverage_start_ms":0, "coverage_end_ms":TRACK*100,
+                    "uncertainty_ms":abs(shift)*100,
+                    "phrases":[{"ms":max(0,a+shift)*100, "end_ms":min(TRACK,b+shift)*100}
+                               for a,b in actual]})
+                acc = list(itertools.accumulate(power, initial=0))
+                result = phrase_candidate(acc, best, LENGTH, timing)
+                if result["status"] == "candidate":
+                    checked[shift].append(cuts(result["start_ms"]//100, actual))
             print(name, "cut edges:", [v[-1][0] for v in rows.values()])
     for name, results in rows.items():
         print(f"{name:14} cuts={sum(r[0] for r in results)}/{2*len(results)}"
               f" intact={sum(r[0]==0 for r in results)}/{len(results)}"
               f" mean_power_delta={statistics.mean(r[1] for r in results):.2f} dB")
+    for shift, results in checked.items():
+        edges = f"{sum(results)}/{2*len(results)}" if results else "n/a"
+        print(f"both edges {shift*100:+} ms: suggested={len(results)}/{len(CASES)}"
+              f" review={len(CASES)-len(results)} cut_edges={edges}")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Offline analysis of a selected music excerpt. Python 3.10+, FFmpeg."""
 import argparse
 import array
+import hashlib
 import json
 import math
 import re
@@ -12,6 +13,14 @@ from pathlib import Path
 
 RATE = 16000
 HOP = RATE // 100
+
+
+def source_digest(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def lyrics(path, start, length):
@@ -84,7 +93,7 @@ def analyze(audio, out, start=0, length=15000, lrc=None, brief="", fps=24):
         raise ValueError("片段太短或起点超出音频范围")
     lines, text = lyrics(lrc, start, length)
     hits, bpm, levels = features(raw)
-    score = dict(version=1, source=audio.name, source_start_ms=start,
+    score = dict(version=1, source=audio.name, source_sha256=source_digest(audio), source_start_ms=start,
                  requested_ms=requested, duration_ms=length, fps=fps, brief=brief, tempo_hint_bpm=bpm,
                  onsets=hits, rms_250ms=levels, lrc=lines, untimed_text=text)
     out.mkdir(parents=True, exist_ok=True)

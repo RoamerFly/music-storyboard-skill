@@ -70,7 +70,8 @@ def request_plan(folder, score, image, video):
     if not key or not re.fullmatch("[A-Za-z0-9-]+", ws):
         raise ValueError("请配置北京区 DASHSCOPE_API_KEY 和 DASHSCOPE_WORKSPACE_ID")
     url = f"https://{ws}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions"
-    parts = [{"type":"text","text":TASK+"\n"+json.dumps(score, ensure_ascii=False)},
+    context = {k:v for k,v in score.items() if k not in ("source", "source_sha256")}
+    parts = [{"type":"text","text":TASK+"\n"+json.dumps(context, ensure_ascii=False)},
              media(folder/"excerpt.wav", "audio")]
     if image:
         parts.append(media(image, "image"))
@@ -104,6 +105,18 @@ def visual_text(obj, key):
     check_text(obj, key)
     require(not SOUND_CUE.search(obj[key]), f"{key} 含声音指令，请将依据移入 why，改写为画面动作")
     return obj[key]
+
+
+def check_lyrics(score, text):
+    """Apply the same guard to standalone shots, the player and the delivery."""
+    compact = subtitles.normalized(text)
+    quoted = {subtitles.normalized(x) for x in re.findall(r'[“「『"]([^”」』"\n]+)[”」』"]', text)}
+    lines = [row["text"] for row in score.get("lrc", []) if row["ms"] >= 0]
+    lines.extend(score.get("untimed_text", "").splitlines())
+    for line in lines:
+        words = subtitles.normalized(line)
+        if (len(words) >= 6 and words in compact) or (len(words) >= 2 and words in quoted):
+            raise ValueError("提示词复述了歌词，请改写成可见动作")
 
 
 def ranges(shot, origin):
@@ -153,6 +166,7 @@ def compile_plan(score, plan):
                     events=events, ending=ending, name=s["name"], why=s["why"])
         shot["prompt"] = "\n".join([lock, f"单镜头，时长 {(end-start)/1000:g} 秒。"+scene,
                                     *ranges(shot, start)])
+        check_lyrics(score, shot["prompt"])
         result.append(shot)
     return result
 
@@ -175,11 +189,12 @@ def export(folder, score, plan, shots, reference=None, soundtrack=None):
     lines = ["# 逐镜提示词"]
     for i, s in enumerate(shots, 1):
         lines += [f"## 镜头 {i:02}", s["prompt"].replace("\n", "  \n")]
-    (folder/"prompts.md").write_text("\n\n".join(lines)+"\n", encoding="utf8")
     full = [plan["lock"], f"全片 {score['duration_ms']/1000:g} 秒，按以下时间分镜。"]
     for item, s in zip(plan["shots"], shots):
         full.append(f"\n{s['start']/1000:g}–{s['end']/1000:g} 秒。"+item["scene"])
         full.extend(ranges(s, 0))
+    check_lyrics(score, "\n".join(full))
+    (folder/"prompts.md").write_text("\n\n".join(lines)+"\n", encoding="utf8")
     (folder/"full-prompt.txt").write_text("\n".join(full)+"\n", encoding="utf8")
     save(folder/"timeline.json", dict(fps=score["fps"], duration_ms=score["duration_ms"],shots=shots))
     template = Path(__file__).with_name("player.html")
@@ -208,7 +223,7 @@ def run():
     score = read(folder/"score.json")
     review = subtitles.read_review(folder, score)
     if review:
-        score = subtitles.reviewed_score(score, subtitles.cues(score, review))
+        score = subtitles.reviewed_score(score, subtitles.cues(score, review), review)
     if args.send_qwen:
         if args.plan:
             ap.error("--plan 和 --send-qwen 二选一")
