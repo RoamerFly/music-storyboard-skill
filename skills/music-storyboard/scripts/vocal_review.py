@@ -15,7 +15,8 @@ def opening(pixels):
     """Relative height of a darker interior component on a light cartoon face."""
     green = pixels[1::3]
     skin = sorted(green)[1200]
-    if skin<80:
+    # Allow dim palettes only when the region still contains real contrast.
+    if skin<48 or (skin<80 and skin-min(green)<16):
         return None
     dark = {i for i,x in enumerate(green) if x<skin*.83}
     if len(dark)>720:

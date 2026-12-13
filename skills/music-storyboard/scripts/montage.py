@@ -17,6 +17,8 @@ import stems
 import visual_cues
 import semantic_events
 import vocal_review
+import continuity
+import edit_project
 from score import source_digest
 
 
@@ -55,10 +57,17 @@ def parser():
     p.add_argument("--no-srt",action="store_true",help="do not export a separate subtitle file")
     p.add_argument("--allow-reuse",action="store_true",help="allow overlapping source intervals")
     p.add_argument("--plan-only",action="store_true",help="skip video render")
+    p.add_argument("--retime",action="store_true",help="fit story speed to multiple anchors, 0.5x to 2x")
+    p.add_argument("--motion-match",action="store_true",help="prefer compatible movement and light at hard cuts")
+    p.add_argument("--editor",action="store_true",help="local HTML slip editor, references original media paths")
+    p.add_argument("--edits",type=Path,help="apply a matching editor export")
+    p.add_argument("--draft",action="store_true",help="write an independent editable Jianying draft")
     return p
 
 
 def validate(args):
+    if args.plan_only and (args.editor or args.draft):
+        raise ValueError("时间线播放器与剪映草稿需要正式渲染")
     if args.singer_offset is not None and len(args.videos)!=1:
         raise ValueError("多素材演唱请用 guide 的 singers 列表")
     if len({p.resolve() for p in args.videos})!=len(args.videos):
@@ -89,14 +98,15 @@ def write_plan(ready,record,rows):
     with (ready/"剪辑清单.csv").open("w",encoding="utf-8-sig",newline="") as f:
         w = csv.writer(f)
         w.writerow(["素材编号","文件","成片入点ms","成片出点ms","素材入点ms","素材出点ms",
-                    "起帧","结束帧(不含)","匹配标签","复用"])
+                    "起帧","结束帧(不含)","匹配标签","复用","速度","转场待核"])
         for s in record["shots"]:
             name = s["file"]
             if name.lstrip().startswith(("=","+","-","@")):
                 name = "'"+name
             w.writerow([s["id"],name,s["start_ms"],s["end_ms"],round(s["in_ms"],3),
                         round(s["out_ms"],3),s["start_frame"],s["end_frame"],
-                        " / ".join(s["matched"]),int(s["reused"])])
+                        " / ".join(s["matched"]),int(s["reused"]),s.get("speed",1),
+                        int(s.get("transition",{}).get("review",False))])
     subtitles.write_srt(ready/"歌词字幕.srt",rows)
 
 
@@ -138,6 +148,8 @@ def run(args):
         review = subtitles.read_review(args.review,s) if args.review else {}
         if args.review and not review:
             raise ValueError("未找到歌词核对记录")
+        if "source_sha256" in review and review["source_sha256"]!=source_digest(args.audio):
+            raise ValueError("字幕核对记录与音频摘要不一致")
         rows = subtitles.cues(s,review)
         drum_wav = None
         if args.stems_dir or args.words or args.check_vocals:
@@ -181,7 +193,20 @@ def run(args):
             warnings.extend(notes)
         profiles = {src["id"]:mix_video.profile(path,src["stream"])
                     for src,path in zip(sources,paths)}
-        shots = mix_plan.plan(frames,args.fps,s,guide,sources,profiles,rows,semantic,args.allow_reuse,sync,detected)
+        tracks = {src["id"]:continuity.track(path,src["stream"])
+                  for src,path in zip(sources,paths)} if args.motion_match else None
+        shots = mix_plan.plan(frames,args.fps,s,guide,sources,profiles,rows,semantic,args.allow_reuse,
+                              sync,detected,args.retime,tracks)
+        if args.editor or args.edits:
+            clips = mix_plan.checked(guide,sources,duration)[0]
+            project = edit_project.prepare(paths,args.audio,shots,sources,args.fps,args.allow_reuse,
+                                           clips,args.edits,profiles,args.start)
+            if tracks and args.edits:
+                for prev,current in zip(shots,shots[1:]):
+                    current["transition"] = continuity.seam(tracks,prev,current["id"],current["in_ms"],
+                                                            current.get("speed",1))
+        warnings.extend(f"{shot['start_ms']} ms 切点运动反向或明暗、动静差异较大"
+                        for shot in shots if shot.get("transition",{}).get("review"))
         warnings.extend(f"{e['rule']['name']} 的目标字头待复听" for e in events if e["word_review"])
         if semantic and not any(shot["matched"] for shot in shots):
             raise ValueError("所有镜头均无语义命中，请对照抽帧补充标签或分段主题")
@@ -224,7 +249,12 @@ def run(args):
             print(msg)
         record["overlay"] = dict(title=args.title,artist=args.artist,lyrics=args.burn_lyrics,
                                  karaoke=bool(words and args.burn_lyrics))
+        if args.editor:
+            edit_project.editor(ready,project)
         write_plan(ready,record,[] if args.no_srt else rows)
+        if args.draft:
+            edit_project.draft(ready,paths,args.audio,record)
+            (ready/"timeline.json").write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding="utf8")
         return mix_video.publish(ready,args.out)
 
 

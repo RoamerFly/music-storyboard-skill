@@ -6,6 +6,21 @@
 
 [歌手镜头与对口型](#歌手镜头与对口型) · [人声分离与逐字字幕](#人声分离与逐字字幕) · [音乐混剪](#音乐混剪) · [输入要求](#输入要求) · [分镜设计](#分镜设计) · [安装](#安装) · [离线示例](#离线示例) · [歌词校对](skills/music-storyboard/references/lyrics.md) · [优化计划](docs/ROADMAP.md)
 
+## 本地制作与可编辑工程
+
+> 给两首曲子各留一段完整副歌，换歌时交叉淡化一秒。按运动方向选相邻镜头，主唱保持原速。给我成片、可调入点的时间线和剪映草稿。
+
+| 想完成的事 | 本地实现 |
+|---|---|
+| 已有本机 H3 工作流 | 逐镜排队、保存任务编号、续查和解码，按需索引回片。有限重试默认关闭 |
+| 复听中文演唱 | 从歌词推断声韵母，结合人声与开合线索定位疑点。确认合适的邻帧后可另存嘴部局部试修版 |
+| 连续动作和剧情卡点 | `--motion-match` 优先选运动与亮度相近的镜头。获准后用 `--retime` 让同镜两个动作对准指定时刻 |
+| 多曲串烧 | 按曲序和区间交叉淡化，重算 SRT 时间，用 `--full` 剪辑整曲 |
+| 手动微调 | `--editor` 输出离线时间线，按帧修改自由镜头入点。用 `--edits` 回读并重剪 |
+| 剪映继续剪辑 | `--draft` 输出独立草稿，视频、主音乐和普通字幕分轨，保留原有工程 |
+
+基础混剪依赖 Python 与 FFmpeg。中文声韵母复核选装 NumPy、pypinyin，剪映导出选装 pyJianYingDraft 0.3.1。剪映草稿已验证库回读，客户端兼容性需另行检查。时间线和草稿包含本地素材路径，公开分享前请检查。详见[本地制作与完整命令](skills/music-storyboard/references/local-production.md)。
+
 ## 歌手镜头与对口型
 
 | 手上的素材 | 可以怎么做 | 得到什么 |
@@ -251,9 +266,10 @@ python tests/test_performance.py -v
 python tests/test_vocals.py -v
 python tests/test_event_index.py -v
 python tests/test_vocal_review.py -v
+python tests/test_local_upgrade.py -v
 python experiments/phrase_windows.py
 ```
 
-核心测试在临时目录合成测试音频。可选浏览器检查需先运行示例，并安装 Python Playwright 和 Chrome，再执行 `python tests/check_player.py`。
+核心测试在临时目录合成测试音频。跨角色合成样例需安装 Pillow，运行 `python experiments/character_holdout.py build/holdout`，输出目录应为新目录。可选浏览器检查需先运行示例，并安装 Python Playwright 和 Chrome，再执行 `python tests/check_player.py`。含有可移动入点的时间线可用 `python tests/check_timeline.py 工程目录 新修改单.json` 进行交互验证。
 
 导出带动作核验的成片后，可用 `python tests/check_visual_review.py 成片目录` 验证离线跳转、逐帧和慢放。参见[当前计划](计划书.md)、[验证进度](进度.md)和[长期路线图](docs/ROADMAP.md)。

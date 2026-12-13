@@ -80,9 +80,12 @@ def render(temp, dest, paths, sources, shots, wav, size, fps, fit, duration):
         name = f"shot{n:05}.mp4"
         idx = shot["id"]-1
         frames = shot["end_frame"]-shot["start_frame"]
+        rate = shot.get("speed",1.)
+        timing = "setpts=PTS-STARTPTS" if rate==1 else (
+            f"trim=duration={(shot['out_ms']-shot['in_ms'])/1000:.9f},settb=AVTB,setpts=(PTS-STARTPTS)/{rate}")
         ff("-ss", f"{shot['in_ms']/1000:.6f}", "-i", paths[idx], "-map", f"0:{sources[idx]['stream']}",
            "-an", "-map_metadata", "-1", "-map_chapters", "-1", "-vf",
-           f"setpts=PTS-STARTPTS,fps={fps}:round=up,{box},setsar=1,format=yuv420p,tpad=stop_mode=clone:stop=1",
+           f"{timing},fps={fps}:round=up,{box},setsar=1,format=yuv420p,tpad=stop_mode=clone:stop=1",
            "-frames:v", frames, "-c:v", "libx264", "-crf", 18, "-preset", "veryfast",
            "-bf", 0, "-video_track_timescale", fps*1000, temp/name)
         stream = probe(temp/name)["streams"][0]

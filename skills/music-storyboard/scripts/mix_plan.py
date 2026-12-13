@@ -1,5 +1,6 @@
 """Match allowed footage spans to cuts, respecting independent action anchors."""
 from mix_video import measure
+import continuity
 from subtitles import normalized
 
 
@@ -65,8 +66,30 @@ def words_for(a,b,rows,themes):
     return weighted
 
 
+def schedule(first,last,fps,anchors,sync,retime):
+    targets = sorted([r for r in anchors if first<=round(r["ms"]*fps/1000)<last],key=lambda r:r["ms"])
+    singer = next((idx for idx,take in sync.items()
+                   if any(x<=first and last<=y for x,y in take["ranges"])),None)
+    force = (singer,first*1000/fps+sync[singer]["offset_ms"]) if singer else None
+    speed = 1.
+    if retime and not singer and len(targets)>=2:
+        x,y = targets[0],targets[-1]
+        gap = round(y["ms"]*fps/1000)-round(x["ms"]*fps/1000)
+        if gap>0:
+            speed = (y["event_ms"]-x["event_ms"])*fps/(1000*gap)
+            if not .5-1e-8<=speed<=2+1e-8:
+                raise ValueError("双锚点速度超出 0.5–2 倍，请调整镜头边界")
+    for r in targets:
+        start = r["event_ms"]-(round(r["ms"]*fps/1000)-first)*1000/fps*speed
+        if force and (force[0]!=r["id"] or abs(force[1]-start)>500/fps*speed):
+            raise ValueError("同一镜头的动作定位冲突，请调整切点")
+        if not force:
+            force = (r["id"],start)
+    return targets,singer,force,speed
+
+
 def plan(frames, fps, score, guide, sources, profiles, rows, semantic, allow_reuse, sync=None,
-         detected=()):
+         detected=(),retime=False,tracks=None):
     sync = sync or {}
     duration = score["duration_ms"]
     clips,themes,anchors = checked(guide,sources,duration)
@@ -80,26 +103,18 @@ def plan(frames, fps, score, guide, sources, profiles, rows, semantic, allow_reu
         raise ValueError("动作锚点超出最后一个可见帧")
     # Protect later mandatory events from being consumed by early unrestricted shots.
     reserved = []
+    plans = {}
     for first,last in zip(frames,frames[1:]):
-        for r in anchors:
-            frame = round(r["ms"]*fps/1000)
-            if first <= frame < last:
-                start = r["event_ms"]-(frame-first)*1000/fps
-                reserved.append((first,r["id"],start,start+(last-first)*1000/fps))
+        plans[first] = schedule(first,last,fps,anchors,sync,retime)
+        _,_,force,speed = plans[first]
+        if force:
+            idx,start = force
+            reserved.append((first,idx,start,start+(last-first)*1000/fps*speed))
     beam = [(0,[])]
     for first,last in zip(frames,frames[1:]):
         a,b = first*1000/fps,last*1000/fps
-        length = b-a
-        targets = [r for r in anchors if first <= round(r["ms"]*fps/1000) < last]
-        singer = next((idx for idx,take in sync.items()
-                       if any(x<=first and last<=y for x,y in take["ranges"])),None)
-        force = (singer,a+sync[singer]["offset_ms"]) if singer else None
-        for r in targets:
-            start = r["event_ms"]-(round(r["ms"]*fps/1000)-first)*1000/fps
-            if force and (force[0]!=r["id"] or abs(force[1]-start)>500/fps):
-                raise ValueError("同一镜头的动作定位冲突，请调整切点")
-            if not singer:
-                force = (r["id"], start)
+        targets,singer,force,speed = plans[first]
+        length = (b-a)*speed
         words = words_for(a,b,rows,themes) if semantic else []
         levels = score["rms_250ms"][int(a//250):int((b-1)//250)+1]
         energy = sum(levels)/max(1,len(levels))
@@ -150,6 +165,8 @@ def plan(frames, fps, score, guide, sources, profiles, rows, semantic, allow_reu
                 if reused and not allow_reuse:
                     continue
                 penalty = (1.7 if chosen and chosen[-1]["id"]==idx else 0)+len(past)*.15+reused*3
+                if tracks and chosen:
+                    penalty += continuity.seam(tracks,chosen[-1],idx,begin,speed)["penalty"]
                 pool.append((value+quality-penalty,idx,begin,matched,motion,reused))
             # Retain diverse alternatives, not dozens of nearly identical in-points.
             # Preserve edge-aligned edits so a mid-clip best score cannot needlessly
@@ -170,6 +187,10 @@ def plan(frames, fps, score, guide, sources, profiles, rows, semantic, allow_reu
                             start_ms=round(a),end_ms=round(b),in_ms=round(begin,6),
                             out_ms=round(begin+length,6),matched=matched,anchors=targets,
                             reused=reused,motion=round(motion,3),energy=round(energy,3))
+                if retime:
+                    shot["speed"] = round(speed,9)
+                if tracks and chosen:
+                    shot["transition"] = continuity.seam(tracks,chosen[-1],idx,begin,speed)
                 expanded.append((gain,chosen+[shot]))
         if not expanded:
             raise ValueError(f"第 {round(a)} ms 处无可用组合，请检查锚点、素材时长和允许范围，"
