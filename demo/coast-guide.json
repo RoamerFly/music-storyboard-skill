@@ -1,0 +1,16 @@
+{
+  "clips": [
+    {"id": 1, "file": "train.mp4", "tags": ["列车", "出发"]},
+    {"id": 2, "file": "sails.mp4", "tags": ["帆船", "海上"]},
+    {"id": 3, "file": "window.mp4", "tags": ["车窗", "旅途"]},
+    {"id": 4, "file": "beacon.mp4", "tags": ["灯塔", "夜色"]}
+  ],
+  "themes": [
+    {"ms": 0, "end_ms": 2000, "tags": ["海上"]},
+    {"ms": 2000, "end_ms": 8000, "tags": ["旅途", "出发"]},
+    {"ms": 8000, "end_ms": 11000, "tags": ["夜色"]},
+    {"ms": 11000, "end_ms": 13000, "tags": ["列车"]},
+    {"ms": 13000, "end_ms": 15000, "tags": ["灯塔"]}
+  ],
+  "anchors": [{"ms": 5000, "id": 1, "event_ms": 2600}]
+}

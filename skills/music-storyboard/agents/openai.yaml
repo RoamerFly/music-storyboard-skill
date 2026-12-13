@@ -1,4 +1,4 @@
 interface:
   display_name: "音乐分镜"
-  short_description: "提供音源和创作想法，可附角色图或参考视频，生成分时提示词、配乐和字幕"
-  default_prompt: "请用 $music-storyboard 从所附音源选 15 秒高潮，设计一段从犹豫到释然的竖屏短片，如有角色图请保留造型，输出纯视觉提示词、配乐和适用的歌词字幕。"
+  short_description: "按节奏、鼓点或歌词语义混剪多段视频，也可生成角色分镜提示词、配乐和字幕"
+  default_prompt: "请用 $music-storyboard 把所附音乐和多段视频剪成 15 秒短片，优先踩低频鼓点，保留完整动作，不按歌词选镜。"

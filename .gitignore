@@ -8,6 +8,8 @@
 /demo/*
 !/demo/compose.py
 !/demo/run.py
+!/demo/montage.py
+!/demo/coast-guide.json
 !/demo/plan.json
 listen.html
 lyrics-review.json

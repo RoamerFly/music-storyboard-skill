@@ -1,0 +1,140 @@
+"""Edit multiple local videos to a single song. All CLI times are milliseconds."""
+import argparse
+import csv
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+import mix_plan
+import mix_timing
+import mix_video
+import subtitles
+
+
+def parser():
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    p.add_argument("audio",type=Path)
+    p.add_argument("videos",nargs="+",type=Path,help="editable footage only, IDs start at 1")
+    dest = p.add_mutually_exclusive_group(required=True)
+    dest.add_argument("--out",type=Path,help="new output directory (versioned)")
+    dest.add_argument("--inspect",type=Path,help="only create numbered contact sheets + catalog")
+    p.add_argument("--start",type=int,default=0,help="source music offset")
+    span = p.add_mutually_exclusive_group()
+    span.add_argument("--length",type=int,help="default 15000")
+    span.add_argument("--full",action="store_true",help="from start until the end of the track")
+    p.add_argument("--fps",type=int,default=30)
+    p.add_argument("--size",default="720x1280",help="even WIDTHxHEIGHT")
+    p.add_argument("--fit",choices=["contain","cover"],default="contain")
+    p.add_argument("--mode",choices=["rhythm","drums","lyrics","hybrid"],default="rhythm")
+    p.add_argument("--match",action="store_true",help="also use semantic tags for shot selection")
+    p.add_argument("--cuts",help="exact interior cuts, comma-separated ms, overrides detection")
+    p.add_argument("--every",type=int,help="cut every N detected events")
+    p.add_argument("--min-shot",type=int,default=350,help="minimum automatic shot length")
+    p.add_argument("--bpm",type=float,help="fixed tempo for rhythm or hybrid")
+    p.add_argument("--phase",type=int,help="first beat offset for explicit BPM")
+    p.add_argument("--guide",type=Path,help="allowed spans, tags, themes and action anchors")
+    p.add_argument("--lrc",type=Path,help="source-relative timed lyrics")
+    p.add_argument("--review",type=Path,help="folder containing lyrics-review.json")
+    p.add_argument("--allow-reuse",action="store_true",help="allow overlapping source intervals")
+    p.add_argument("--plan-only",action="store_true",help="skip video render")
+    return p
+
+
+def validate(args):
+    if len(args.videos)<2 or len({p.resolve() for p in args.videos})!=len(args.videos):
+        raise ValueError("请提供至少两个不同的可剪视频")
+    for src in [args.audio,*args.videos]:
+        if not src.is_file():
+            raise ValueError(f"文件不可读 / {src.name}")
+    size = tuple(map(int,args.size.lower().split("x")))
+    if len(size)!=2 or not all(16<=n<=7680 and n%2==0 for n in size):
+        raise ValueError("画幅需为偶数宽高，例如 720x1280")
+    if not 1<=args.fps<=120 or args.min_shot<1:
+        raise ValueError("检查帧率或最短镜头时长")
+    if args.cuts is not None and any(v is not None for v in [args.every,args.bpm,args.phase]):
+        raise ValueError("手动切点不能与拍数或 BPM 同时指定")
+    if args.bpm is not None and (not 20<=args.bpm<=400 or args.mode not in ("rhythm","hybrid")):
+        raise ValueError("BPM 仅适用于 rhythm 或 hybrid，范围 20–400")
+    if args.phase is not None and (not args.bpm or args.phase<0):
+        raise ValueError("--phase 需要同时提供 BPM 和非负首拍时间")
+    if args.every is None:
+        args.every = 2 if args.mode in ("rhythm","hybrid") else 1
+    if args.every<1:
+        raise ValueError("--every 必须是正整数")
+    return size
+
+
+def write_plan(ready,record,rows):
+    (ready/"timeline.json").write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding="utf-8")
+    with (ready/"剪辑清单.csv").open("w",encoding="utf-8-sig",newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["素材编号","文件","成片入点ms","成片出点ms","素材入点ms","素材出点ms",
+                    "起帧","结束帧(不含)","匹配标签","复用"])
+        for s in record["shots"]:
+            name = s["file"]
+            if name.lstrip().startswith(("=","+","-","@")):
+                name = "'"+name
+            w.writerow([s["id"],name,s["start_ms"],s["end_ms"],round(s["in_ms"],3),
+                        round(s["out_ms"],3),s["start_frame"],s["end_frame"],
+                        " / ".join(s["matched"]),int(s["reused"])])
+    subtitles.write_srt(ready/"歌词字幕.srt",rows)
+
+
+def run(args):
+    size = validate(args)
+    paths = [p.resolve() for p in args.videos]
+    sources = [mix_video.video_info(path,i) for i,path in enumerate(paths,1)]
+    if args.inspect:
+        mix_video.inspect(paths,sources,args.inspect.resolve())
+        return args.inspect
+    if not args.out.name or args.out.name=="..":
+        raise ValueError("请指定独立输出目录")
+    semantic = args.match or args.mode in ("lyrics","hybrid")
+    guide = json.loads(args.guide.read_text(encoding="utf-8-sig")) if args.guide else {}
+    args.out.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=args.out.parent,prefix=".mix-") as td:
+        tmp = Path(td)
+        wav = tmp/"music.wav"
+        s = mix_timing.prepare(args,wav)
+        duration = s["duration_ms"]
+        review = subtitles.read_review(args.review,s) if args.review else {}
+        if args.review and not review:
+            raise ValueError("未找到歌词核对记录")
+        rows = subtitles.cues(s,review)
+        if rows and review.get("status","unverified")=="unverified":
+            print("字幕时间来自本地材料，未核实官方版本")
+        if args.mode=="lyrics" and args.cuts is None and not rows:
+            raise ValueError("按歌词切镜需要时间歌词或校订字幕")
+        frames,details = mix_timing.timing(args,s,rows,wav)
+        profiles = {src["id"]:mix_video.profile(path,src["stream"])
+                    for src,path in zip(sources,paths)}
+        shots = mix_plan.plan(frames,args.fps,s,guide,sources,profiles,rows,semantic,args.allow_reuse)
+        warnings = []
+        if semantic and not any(shot["matched"] for shot in shots):
+            raise ValueError("所有镜头均无语义命中，请对照抽帧补充标签或分段主题")
+        if semantic:
+            missing = [shot["start_ms"] for shot in shots if not shot["matched"]]
+            if missing:
+                warnings.append(f"以下起点没有语义匹配，按动静与可用范围选镜 / {missing} ms")
+        if len({shot["id"] for shot in shots})==1:
+            warnings.append("本次只选中一个来源，请核对可用区间和硬性要求")
+        for msg in warnings:
+            print(msg)
+        record = dict(version=1,audio=args.audio.name,source_start_ms=args.start,duration_ms=duration,
+                      fps=args.fps,size=size,fit=args.fit,mode=args.mode,semantic=semantic,
+                      timing=details,sources=sources,shots=shots,warnings=warnings,
+                      subtitle_status=review.get("status","unverified"),rendered=not args.plan_only)
+        ready = tmp/"ready"
+        ready.mkdir()
+        if not args.plan_only:
+            mix_video.render(tmp,ready/"混剪.mp4",paths,sources,shots,wav,size,args.fps,args.fit,duration)
+        write_plan(ready,record,rows)
+        return mix_video.publish(ready,args.out)
+
+
+if __name__ == "__main__":
+    try:
+        print(run(parser().parse_args()).resolve())
+    except (ValueError,TypeError,KeyError,OSError,subprocess.CalledProcessError) as exc:
+        raise SystemExit(f"混剪未完成 / {exc}")
