@@ -82,7 +82,7 @@ def grid(hits, bpm, duration, phase):
     return out
 
 
-def timing(args, track, rows, wav):
+def timing(args, track, rows, wav, *, allow_single=False):
     """Explicit cuts win. Only lyric mode uses subtitle boundaries for cuts."""
     fps = args.fps
     duration = track["duration_ms"]
@@ -116,7 +116,7 @@ def timing(args, track, rows, wav):
         for ms in ticks[args.every-1::args.every]:
             if ms-(cuts[-1] if cuts else 0) >= args.min_shot and duration-ms >= args.min_shot:
                 cuts.append(ms)
-        if not cuts:
+        if not cuts and not allow_single:
             raise ValueError("没有足够的切点，请调整模式、间隔或指定 --cuts，未自动改用其他模式")
     points = [0, *cuts, duration]
     frames = [round(ms*fps/1000) for ms in points]

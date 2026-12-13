@@ -1,10 +1,31 @@
 # 音乐分镜 · Music Storyboard
 
-**给一首歌，说清想怎么剪。** 有现成视频时，按节奏、鼓点、指定时刻或剧情直接混剪成 MP4。准备图生视频时，给一张可选的角色图和一句创作想法，得到按秒分段的纯视觉提示词、剪好的配乐和独立 SRT 字幕。
+**给一首歌，说清想怎么拍、怎么剪。** 音乐分镜可以编排歌手表演与剧情镜头，校准演唱视频和录音的时间，按节奏、鼓点或故事混剪成 MP4。准备图生视频时，可以先拿到纯视觉提示词、配乐和独立 SRT 字幕。
 
-例如，人物要在 3.48 秒接住落叶。提示词会写清她何时伸手、叶子何时落稳。歌声和歌词留给剪辑端，换字幕样式无需重新生成画面。
+> 用 $music-storyboard 做 15 秒副歌 MV。开头是主唱近景，话筒低于唇线。中间插入车窗外的夜景，第 10 秒切回主唱，接上同一句的后半段。保留原曲，另存字幕。
 
-[音乐混剪](#音乐混剪) · [输入要求](#输入要求) · [适用场景与对比](#适用场景与对比) · [安装](#安装) · [离线示例](#离线示例) · [歌词校对](skills/music-storyboard/references/lyrics.md) · [优化计划](docs/ROADMAP.md)
+[歌手镜头与对口型](#歌手镜头与对口型) · [音乐混剪](#音乐混剪) · [输入要求](#输入要求) · [分镜设计](#分镜设计) · [安装](#安装) · [离线示例](#离线示例) · [歌词校对](skills/music-storyboard/references/lyrics.md) · [优化计划](docs/ROADMAP.md)
+
+## 歌手镜头与对口型
+
+| 手上的素材 | 可以怎么做 | 得到什么 |
+|---|---|---|
+| 歌曲、角色图或文字设定 | 设计正面表演、换气、视线、手势和穿插的剧情或乐器特写 | 全片分镜，另附每个演唱镜头的独立提示词、等长 WAV 和适用的局部字幕 |
+| 已跟唱的视频，带同版参考声轨 | 自动估算固定偏移，切回歌手时接着原曲的时间走。静音素材可指定已知偏移 | 原画面配录音室音轨的 MP4 和对时记录 |
+| 已有清晰单人近景，需要改变嘴型 | 使用可选的本地口型模型重绘。可单独用人声驱动，成片保留完整配乐 | 单镜演唱视频，供后续混剪 |
+
+**图生视频提示词只描述可见动作。** 例如“0–0.6 秒，抬眼，肩部轻提，双唇微启。0.6–2.2 秒，下颌缓慢下沉，唇形由圆转为舒展。2.2–2.6 秒，收唇，目光垂下。” 逐字口型需要配合已跟唱素材或专门的后期处理，单靠这段文字无法保证。
+
+单机位示例使用视频里录到的同版音乐校时。第二条命令适用于已确认视频比主音轨多出 400 毫秒片头的素材。
+
+```bash
+python skills/music-storyboard/scripts/montage.py song.wav take.mp4 --singer-offset auto --full --out build/performance
+python skills/music-storyboard/scripts/montage.py song.wav take.mp4 --singer-offset 400 --full --out build/manual
+```
+
+自动对时检查参考声轨，不检测嘴唇开合。静音、不同演唱版本或重复段落可能需要人工定位。重绘嘴型需要另备推理程序和模型权重，属于实验性功能，目前已验证输入、帧数据校验和音画封装，尚未验证真人推理效果。详见[歌手分镜、对时与口型后期](skills/music-storyboard/references/performance.md)。
+
+安装可选的 Pillow 后运行 `python demo/stage.py`，即可在 `build/stage/concert/` 查看原创舞台动画。示例预先绘制了元音嘴型，为录像加上 400 毫秒片头，再验证自动校时和插入空镜后重新切回歌手。
 
 ## 音乐混剪
 
@@ -20,6 +41,8 @@
 | 鼓点决定何时切，剧情决定剪什么 | 保持鼓点切换，额外启用主题匹配。纯音乐也能指定故事 |
 
 交付 **混剪.mp4、剪辑清单.csv、timeline.json**，有时间字幕时另存 SRT。默认去掉素材原声，原速硬切、等比留边，禁止复用同一素材区间。只给助手参考的画面不参与剪辑。
+
+可选 `--title` 和 `--artist` 添加片头歌名及署名，`--burn-lyrics` 让校时后的每行歌词淡入上移，`--no-srt` 关闭独立字幕。叠字需要支持 ASS 的 FFmpeg 和能显示对应文字的字体。默认保留无字画面。
 
 ### 本地直接剪
 
@@ -40,8 +63,6 @@ python skills/music-storyboard/scripts/montage.py song.mp3 a.mp4 b.mp4 c.mp4 --f
 - `edit/混剪.mp4` 每两个低频起音换一次镜头。
 - `story/混剪.mp4` 结合节奏与[分段主题](demo/coast-guide.json)，让列车在第 5 秒经过指定位置，结尾留给灯塔。
 
-实现参考了 [beat-synced-edit](https://github.com/ZiadAbdelkarim/beat-synced-edit) 的动静匹配思路和 [beatsync-engine](https://github.com/Antiarin/beatsync-engine) 的低频卡点设计。[BeatSync Engine](https://github.com/Merserk/BeatSync-Engine) 展示了本地视觉模型标注方案。这里沿用宿主理解素材，剪辑逻辑独立实现，无需安装这些项目或下载额外模型。
-
 ## 输入要求
 
 **新建分镜需要音源和一句创作意图。混剪再加上待剪视频。** 例如附上 `song.mp3`，输入“用 $music-storyboard 选 15 秒高潮，拍一场雨后的重逢，其他自由发挥”。
@@ -51,6 +72,7 @@ python skills/music-storyboard/scripts/montage.py song.mp3 a.mp4 b.mp4 c.mp4 --f
 | 音源 | 新建必需，附文件或给出助手可访问的路径 | MP3、WAV、FLAC 或带音轨的 MP4。只有歌名时无法按具体录音裁音和校时 |
 | 创作需求 | 新建必需，一句话即可 | 想拍的主体、故事、氛围，或“自动选高潮，自由发挥” |
 | 待剪视频 | 混剪必需，至少两个不同视频 | 注明必用、禁用、可裁切范围和目标动作，禁止剪入的参考片单独列出 |
+| 演唱素材 | 单机位对时只需一段视频 | 同版参考声轨或已知时间偏移。重绘嘴型时准备清晰的单人近景，可附同长度人声 |
 | 参考资源 | 按指定素材创作时提供，并注明用途 | 角色图保留服装，场景图参考构图，视频只取第 2–5 秒的运镜 |
 | 选段与输出 | 可选，默认 15 秒高潮、9:16、WAV | 原曲第 35–50 秒、横屏、目标平台、保存目录 |
 | 歌词线索 | 可选，有唱词时助手会按条件检索核对 | 歌手、现场版或录音室版、官方链接、LRC、歌词文本 |
@@ -84,25 +106,13 @@ $music-storyboard
 
 动作时间是导演目标。生成模型可能提前或延后完成动作，成片仍需回看。
 
-## 适用场景与对比
+## 分镜设计
 
-**最适合已有歌曲和角色设定、用图生视频平台制作短片、最后自己剪辑的创作者。** 有三点可以直接检查。
+用图生视频制作短片时，可以从以下三方面检查分镜。
 
 1. **对准动作完成时间。** 镜头可以不切。比如 0–3.48 秒完成一次接叶动作，3.48–7.17 秒把叶子捧起再被风带走。字幕换行、动作落点与切镜时间可以各自独立。
 2. **校对的是手上这版录音。** 宿主查询艺人或厂牌发布的词句，字幕按本地实唱校时。新分析会保存原文件 SHA-256，导出前能发现同名文件被替换。若已核对句首与句尾，可[同时检查片头和片尾](skills/music-storyboard/references/lyrics.md#选段两端检查)。
 3. **画面和后期素材分开改。** 使用同一选段起点，分别输出分时动作、原曲切片和独立字幕。提示词、逐镜复制、整段复制都检查常见声音指令与歌词复述。检查基于规则，创作后仍需读回核对。
-
-### 与公开 Skill 的取舍
-
-| 公开方案 | 它重点解决的问题 | 选音乐分镜的理由 |
-|---|---|---|
-| [H3 MV Spec](https://github.com/mailzwj/skills/blob/main/h3-mv-spec/SKILL.md) | 为 MiniMax H3 规划整曲 MV，按整秒歌词切镜，歌手镜头结合参考音频和口型 | 角色不必扮演歌手。可在同一镜头内指定小数秒动作，图生视频端无需原曲 |
-| [TE_MAN · MV Subtitle](https://github.com/tl2012tl/TE_MAN/blob/main/skills/mv-subtitle-skill-confirmed/SKILL.cn.md) | 设计歌词在画面中的位置和运动，管理表演、参考卡与跨镜衔接 | 保留无字画面，剪辑时再导入 SRT，便于改字、翻译和切换字体 |
-| [DSH Song MV](https://github.com/YunxiLuna/dsh-song-mv) | 用代码绘制场景与动态文字，按帧渲染成片 | 可以沿用自己已有的角色图片、图生视频平台和剪辑工具 |
-
-完整工作台也有重合功能。[Mondo Music Video](https://github.com/hodgemann/mondo-music-video) 支持仅提示词、局部试渲染和字幕，更适合管理生成任务与合成。[Music2Visual](https://github.com/starrythm/music2visual) 提供可编辑时间线、帧级校验和预览，适合做项目级编排。这里把常用短片流程收在一个 Skill 里，核心脚本只需要 Python 标准库和 FFmpeg。
-
-以上依据 2026-12-13 可见的公开说明比较工作流，没有对这些项目做同素材、同模型的成片质量评测。要做歌手对口型、动态贴字或自动出片时，可优先考虑对应工具。
 
 ## 图生视频分镜的默认交付
 
@@ -206,6 +216,7 @@ python skills/music-storyboard/scripts/deliver.py song.mp3 work build/my-clip
 ```bash
 python tests/test_flow.py -v
 python tests/test_montage.py -v
+python tests/test_performance.py -v
 python experiments/phrase_windows.py
 ```
 

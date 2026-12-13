@@ -9,6 +9,7 @@
 !/demo/compose.py
 !/demo/run.py
 !/demo/montage.py
+!/demo/stage.py
 !/demo/coast-guide.json
 !/demo/plan.json
 listen.html
@@ -28,6 +29,9 @@ full-prompt.txt
 *.mkv
 *.lrc
 *.srt
+*.ass
+*.gguf
+*.rgb
 *.zip
 *.jpg
 *.jpeg

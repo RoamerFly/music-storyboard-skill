@@ -1,9 +1,11 @@
 """Export a visual prompt, a matching clip and clip-relative subtitles when available."""
 import argparse
 import itertools
+import json
 from pathlib import Path
 import subprocess
 import tempfile
+import wave
 
 import direct
 import highlights
@@ -25,6 +27,34 @@ def visual_prompt(score, plan):
     return result
 
 
+def export_performance(ready, wav, score, plan, rows):
+    """Only opted-in takes get separate media. All timestamps in cues are shot-local."""
+    shots = direct.compile_plan(score,plan)
+    takes = [(i,s) for i,s in enumerate(shots,1) if s["role"]=="singer"]
+    if not takes:
+        return
+    folder = ready/"演唱镜头"
+    folder.mkdir()
+    manifest = []
+    with wave.open(str(wav),"rb") as src:
+        rate = src.getframerate()
+        for index,shot in takes:
+            stem = f"shot-{index:02}"
+            a,b = shot["start"],shot["end"]
+            low,high = round(a*rate/1000),round(b*rate/1000)
+            src.setpos(low)
+            with wave.open(str(folder/(stem+".wav")),"wb") as dst:
+                dst.setparams(src.getparams())
+                dst.writeframes(src.readframes(high-low))
+            (folder/(stem+".txt")).write_text(shot["prompt"]+"\n",encoding="utf-8")
+            local = [(max(x,a)-a,min(y,b)-a,t) for x,y,t in rows if x<b and y>a]
+            subtitles.write_srt(folder/(stem+".srt"),local)
+            manifest.append(dict(shot=index,stem=stem,start_ms=a,end_ms=b,
+                                 source_start_ms=shot["source_start_ms"],duration_ms=b-a,
+                                 crosses_caption=any(x<a<y or x<b<y for x,y,_ in rows)))
+    (folder/"shots.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+
+
 def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0):
     score = direct.read(work / "score.json")
     if not audio.is_file() or audio.name != score["source"]:
@@ -39,7 +69,11 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0):
     review = subtitles.read_review(work, score)
     rows = subtitles.cues(score, review)
     context = subtitles.reviewed_score(score, rows, review)
-    prompt = visual_prompt(context, direct.read(plan or work / "plan.json"))
+    storyboard = direct.read(plan or work / "plan.json")
+    prompt = visual_prompt(context, storyboard)
+    if review.get("status")=="instrumental" and any(
+            s.get("role")=="singer" for s in storyboard["shots"]):
+        raise ValueError("选段已标为无人声，请核对歌手镜头或选择演唱版")
     if rows and review.get("status", "unverified") == "unverified":
         print("字幕依据本地时间和文本，尚未通过官方来源核对。")
     if not rows and review.get("status") != "instrumental":
@@ -61,6 +95,7 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0):
         ready.mkdir()
         (ready / "视频提示词.txt").write_text(prompt, encoding="utf-8")
         subtitles.write_srt(ready / "歌词字幕.srt", rows)
+        export_performance(ready,wav,context,storyboard,rows)
         source.rename(ready / ("配乐." + fmt))
         for number in itertools.count(1):
             dest = out if number == 1 else out.with_name(f"{out.name}-v{number:02}")

@@ -65,7 +65,8 @@ def words_for(a,b,rows,themes):
     return weighted
 
 
-def plan(frames, fps, score, guide, sources, profiles, rows, semantic, allow_reuse):
+def plan(frames, fps, score, guide, sources, profiles, rows, semantic, allow_reuse, sync=None):
+    sync = sync or {}
     duration = score["duration_ms"]
     clips,themes,anchors = checked(guide,sources,duration)
     if semantic and (not (themes or rows) or not any(t for _,_,_,t in clips)):
@@ -87,17 +88,22 @@ def plan(frames, fps, score, guide, sources, profiles, rows, semantic, allow_reu
         a,b = first*1000/fps,last*1000/fps
         length = b-a
         targets = [r for r in anchors if first <= round(r["ms"]*fps/1000) < last]
-        force = None
+        singer = next((idx for idx,take in sync.items()
+                       if any(x<=first and last<=y for x,y in take["ranges"])),None)
+        force = (singer,a+sync[singer]["offset_ms"]) if singer else None
         for r in targets:
             start = r["event_ms"]-(round(r["ms"]*fps/1000)-first)*1000/fps
             if force and (force[0]!=r["id"] or abs(force[1]-start)>500/fps):
                 raise ValueError("同一镜头的动作定位冲突，请调整切点")
-            force = (r["id"], start)
+            if not singer:
+                force = (r["id"], start)
         words = words_for(a,b,rows,themes) if semantic else []
         levels = score["rms_250ms"][int(a//250):int((b-1)//250)+1]
         energy = sum(levels)/max(1,len(levels))
         options = []
         for idx,low,high,labels in clips:
+            if idx in sync and idx!=singer:
+                continue
             if force and idx!=force[0]:
                 continue
             limit = high-length
@@ -156,7 +162,8 @@ def plan(frames, fps, score, guide, sources, profiles, rows, semantic, allow_reu
                         len(prior)>=3 or any(abs(begin-p)<length*.8 for p in prior))):
                     continue
                 prior.append(begin)
-                shot = dict(id=idx,file=sources[idx-1]["file"],start_frame=first,end_frame=last,
+                shot = dict(id=idx,role="singer" if singer else "story",
+                            file=sources[idx-1]["file"],start_frame=first,end_frame=last,
                             start_ms=round(a),end_ms=round(b),in_ms=round(begin,6),
                             out_ms=round(begin+length,6),matched=matched,anchors=targets,
                             reused=reused,motion=round(motion,3),energy=round(energy,3))

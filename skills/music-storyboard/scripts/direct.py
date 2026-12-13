@@ -16,6 +16,8 @@ start 和 ms 均为选段内全局整数毫秒，首镜从 0 开始，顺序连�
 
 
 TASK += """
+若创作意图包含歌手表演，为每个镜头标注 role。歌手正面演唱镜头用 singer，剧情和空镜用 story，乐器细节用 instrument。
+歌手镜头保持单张脸、下颌和双唇清晰，话筒略低于唇线，按实际分句设计张口、收唇、换气和目光。不要凭空编造逐字时刻。
 视频生成端只能看到角色参考图和提示词。音乐、歌词、鼓点和声音依据只供分析，可写入 why。
 lock、scene、action、ending 只写可见内容，禁止引用歌词、声音、演唱、节拍或要求上传音轨，包括否定指令。
 每个 action 描述从上一落点（首个从镜头起点）到 ms 的动作，结果在 ms 达成。每镜可另给 ending 描述最后落点至镜尾的收势。时间区间由脚本添加。"""
@@ -97,8 +99,8 @@ def check_text(obj, *keys):
 
 SOUND_CUE = re.compile(
     r"音乐(?!盒)|歌曲|音频|音轨|原曲|原唱|配乐|伴奏|歌词|歌声|听歌|唱到|唱响|唱歌|"
-    r"节拍|重拍|鼓点|卡点|尾音|长音|音效|对白|对口型|[”」』]字(?:落下|响起)|"
-    r"\b(?:bgm|soundtrack|audio|music|lyrics|beat|beats)\b", re.I)
+    r"节拍|重拍|鼓点|卡点|尾音|长音|音效|对白|对[口嘴][型形]|[”」』]字(?:落下|响起)|"
+    r"\b(?:bgm|soundtrack|audio|music|lyrics|beat|beats|lip[- ]?sync)\b", re.I)
 
 
 def visual_text(obj, key):
@@ -146,6 +148,8 @@ def compile_plan(score, plan):
     result = []
     for s, end in zip(shots, starts[1:]):
         check_text(s, "name", "scene", "why")
+        role = s.get("role","story")
+        require(role in ("singer","story","instrument"), "镜头 role 应为 singer、story 或 instrument")
         start = s["start"]
         require(frame(start) < frame(end), "镜头须按时间排列且至少占一帧")
         scene = visual_text(s, "scene")
@@ -160,7 +164,7 @@ def compile_plan(score, plan):
             last = t
             events.append(dict(ms=t, local_ms=t-start, source_ms=score["source_start_ms"]+t,
                                frame=min(frame(t),frame(end)-1), action=e["action"]))
-        shot = dict(start=start, end=end, start_frame=frame(start), end_frame=frame(end),
+        shot = dict(role=role,start=start, end=end, start_frame=frame(start), end_frame=frame(end),
                            source_start_ms=score["source_start_ms"]+start,
                            source_end_ms=score["source_start_ms"]+end,
                     events=events, ending=ending, name=s["name"], why=s["why"])
