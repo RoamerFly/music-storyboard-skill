@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import wave
 
+import clip_limits
 import direct
 import direction
 import highlights
@@ -35,37 +36,26 @@ def visual_prompt(score, plan):
     return render_prompt(score, plan, shots, 0, len(shots))
 
 
-def prompt_files(score, plan, max_clip_ms=None):
-    return group_prompts(score, plan, direct.compile_plan(score, plan), max_clip_ms)
+def prompt_files(score, plan, max_clip_ms=None, profile=None):
+    shots = direct.compile_plan(score, plan)
+    return group_prompts(score, plan, shots, max_clip_ms, profile)
 
 
-def group_prompts(score, plan, shots, max_clip_ms):
-    """Keep whole shots in order. Minimize part count, then duration variance."""
-    if max_clip_ms is not None:
-        direct.require(type(max_clip_ms) is int and max_clip_ms > 0, "单段上限须为正整数毫秒")
-    if max_clip_ms is None or max_clip_ms >= score["duration_ms"]:
-        return {"视频提示词.txt": render_prompt(score, plan, shots, 0, len(shots))}
-    # Each entry is (number of parts, sum of squared durations, previous cut).
-    dp = [(0, 0, 0)]
-    for i, shot in enumerate(shots):
-        best = None
-        for j in range(i, -1, -1):
-            length = shot["end"] - shots[j]["start"]
-            if length > max_clip_ms:
-                break
-            count, cost, _ = dp[j]
-            candidate = count + 1, cost + length**2, j
-            if best is None or candidate < best:
-                best = candidate
-        if best is None:
-            raise ValueError(f"第 {i+1} 镜超过 {max_clip_ms} 毫秒，请在动作收势处拆镜并补写新镜开场")
-        dp.append(best)
-    cuts = [len(shots)]
-    while cuts[-1]:
-        cuts.append(dp[cuts[-1]][2])
-    cuts.reverse()
-    return {f"视频提示词-{i:02}.txt": render_prompt(score, plan, shots, a, b)
-            for i, (a, b) in enumerate(zip(cuts, cuts[1:]), 1)}
+def group_prompts(score, plan, shots, max_clip_ms, profile=None):
+    return prepare_parts(score, plan, shots, max_clip_ms, profile)[0]
+
+
+def prepare_parts(score, plan, shots, max_clip_ms, profile):
+    cfg = clip_limits.limits(profile, max_clip_ms, plan)
+    groups = clip_limits.partition(shots, cfg, lambda a,b: render_prompt(score, plan, shots, a,b))
+    files, report = {}, []
+    for number, (a,b,text) in enumerate(groups,1):
+        name = "视频提示词.txt" if len(groups)==1 else f"视频提示词-{number:02}.txt"
+        files[name] = text
+        report.append(dict(file=name, first_shot=a+1, last_shot=b, start_ms=shots[a]["start"],
+                           duration_ms=shots[b-1]["end"]-shots[a]["start"],
+                           events=sum(len(s["events"]) for s in shots[a:b]), chars=len(text)))
+    return files, report
 
 
 def export_performance(ready, wav, score, plan, rows, stems_dir=None):
@@ -110,7 +100,7 @@ def export_performance(ready, wav, score, plan, rows, stems_dir=None):
 
 
 def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0, stems_dir=None,
-            singer_kit=False, max_clip_ms=None):
+            singer_kit=False, max_clip_ms=None, profile=None, check_only=False):
     score = direct.read(work / "score.json")
     if not audio.is_file() or audio.name != score["source"]:
         raise ValueError("原始文件与分析记录不匹配，请确认歌曲或重新分析")
@@ -126,12 +116,18 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0, stems
     context = subtitles.reviewed_score(score, rows, review)
     storyboard = direct.read(plan or work / "plan.json")
     shots = direct.compile_plan(context, storyboard)
-    prompts = group_prompts(context, storyboard, shots, max_clip_ms)
-    for note in direction.audit(storyboard, shots)["warnings"]:
-        print(f"复核第 {note['shot']} 镜 {note['ms']} ms / {note['message']}")
+    cfg = direct.read(profile) if isinstance(profile, Path) else profile
+    if profile is not None and not isinstance(cfg, dict):
+        raise ValueError("生成限制须为 JSON 对象")
+    prompts, report = prepare_parts(context, storyboard, shots, max_clip_ms, cfg)
+    warnings = direction.audit(storyboard, shots)["warnings"]
     if review.get("status")=="instrumental" and any(
             s.get("role")=="singer" for s in storyboard["shots"]):
         raise ValueError("选段已标为无人声，请核对歌手镜头或选择演唱版")
+    if check_only:
+        return dict(parts=report, warnings=warnings, subtitle_lines=len(rows))
+    for note in warnings:
+        print(f"复核第 {note['shot']} 镜 {note['ms']} ms / {note['message']}")
     if rows and review.get("status", "unverified") == "unverified":
         print("字幕依据本地时间和文本，尚未通过官方来源核对。")
     if not rows and review.get("status") != "instrumental":
@@ -152,7 +148,7 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0, stems
         ready = temp / "ready"
         ready.mkdir()
         for name, prompt in prompts.items():
-            (ready / name).write_text(prompt, encoding="utf-8")
+            (ready / name).write_text(prompt, encoding="utf-8", newline="\n")
         subtitles.write_srt(ready / "歌词字幕.srt", rows)
         if singer_kit or stems_dir:
             export_performance(ready,wav,context,storyboard,rows,stems_dir)
@@ -174,6 +170,8 @@ if __name__ == "__main__":
     parser.add_argument("work", type=Path, help="directory with score.json and plan.json")
     parser.add_argument("out", type=Path, help="new delivery directory")
     parser.add_argument("--plan", type=Path)
+    parser.add_argument("--profile", type=Path, help="JSON constraints for each generated clip")
+    parser.add_argument("--check-only", action="store_true", help="check prompts without writing delivery files")
     parser.add_argument("--max-clip-ms", type=int, help="group whole shots into standalone prompts up to this duration")
     parser.add_argument("--singer-kit", action="store_true", help="also export per-singer postproduction files")
     parser.add_argument("--stems-dir",type=Path,help="export synchronized isolated vocals per singer shot")
@@ -182,6 +180,6 @@ if __name__ == "__main__":
     parser.add_argument("--fade-out", type=int, default=0, help="milliseconds")
     try:
         dest = deliver(**vars(parser.parse_args()))
-        print(dest.resolve())
+        print(json.dumps(dest,ensure_ascii=False,indent=2) if isinstance(dest,dict) else dest.resolve())
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as exc:
         raise SystemExit(f"导出失败，请检查素材和分镜 / {exc}")

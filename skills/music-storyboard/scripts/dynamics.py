@@ -3,10 +3,31 @@ from math import log10
 from statistics import median
 
 
+def long_trends(levels, typical):
+    """Find sustained changes in one-second medians, ignoring flat runs and steps."""
+    seconds = [median(levels[i:i+4]) for i in range(0,len(levels)-3,4)]
+    trends = []
+    i = 0
+    while i < len(seconds)-1:
+        sign = 1 if seconds[i+1]>seconds[i] else -1
+        j = i
+        while j+1<len(seconds) and sign*(seconds[j+1]-seconds[j]) > typical*.025:
+            j += 1
+        if j-i >= 3:
+            floor = typical*.05
+            db = 20*log10(max(seconds[j],floor)/max(seconds[i],floor))
+            largest = max(abs(seconds[k+1]-seconds[k]) for k in range(i,j))
+            if abs(db)>=6 and largest <= .55*abs(seconds[j]-seconds[i]):
+                trends.append(dict(kind="build" if sign>0 else "fade", start_ms=i*1000,
+                                   end_ms=(j+1)*1000, relative_db=round(db,1)))
+        i = max(j,i+1)
+    return trends
+
+
 def analyze(track):
     levels = track.get("rms_250ms", [])
     duration = track["duration_ms"]
-    result = dict(window_ms=250, status="unavailable", spans=[], changes=[])
+    result = dict(window_ms=250, status="unavailable", spans=[], changes=[], trends=[])
     if not levels:
         return result
     # Ignore a partial tail for comparisons. It can be very short.
@@ -22,7 +43,7 @@ def analyze(track):
     if len(active)*3 < len(levels):
         return dict(result, status="sparse")
     typical = median(active)
-    result.update(status="measured", reference=typical)
+    result.update(status="measured", reference=typical, trends=long_trends(levels,typical))
 
     def band(x):
         if x <= typical*.12:
@@ -50,6 +71,11 @@ def analyze(track):
         floor = typical*.05
         contrast = 20*log10(max(right, floor)/max(left, floor))
         if abs(contrast) >= 3.5 and max(left, right) >= typical*.65:
+            # Alternating pulses can flip 3-bin medians. Each middle bin
+            # must support its median, so the two supporting bins are adjacent.
+            mid = (left+right)/2
+            if (levels[i-2]-mid)*(left-mid)<=0 or (levels[i+1]-mid)*(right-mid)<=0:
+                continue
             # Prefer a boundary coincident with a real local step over its neighbours.
             step = (levels[i]-levels[i-1]) * (1 if contrast > 0 else -1)
             if step > 0:

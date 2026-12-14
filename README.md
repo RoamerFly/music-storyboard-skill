@@ -124,6 +124,26 @@ python skills/music-storyboard/scripts/deliver.py song.mp3 work output --max-cli
 
 生成 `视频提示词-01.txt` 至 `视频提示词-03.txt`，每段重述角色设定，从 0 秒计时。依次生成画面，拼接后配上同目录完整的 WAV 与 SRT。上限只限制最长时长，脚本会合并放得下的连续镜头。单镜超限会标出需要改写的镜头，保留原动作和时刻供调整。
 
+### 让分镜符合生成工具的输入限制
+
+可以直接把限制写进需求。比如
+
+> 给我三段竖屏叙事，每次固定 5 秒，每段只用一张角色图、一个镜头、最多 180 个字符。先看她做了什么，再揭示她看见的东西。
+
+> 同一选段改成横屏 15 秒长镜头，这次不能上传图片。用倒影表现远山和月亮，保留松手的时刻。
+
+助手会根据给出的条件调整取景、参考图描述和每段动作。需要手工复现时，可把第一种需求中的限制写入 `work/limits.json`，并在 `plan.json` 顶层写 `"reference_images": 1`。
+
+```json
+{"allowed_ms":[5000],"max_chars":180,"max_shots":1,"max_images":1,"aspect_ratio":"9:16"}
+```
+
+```bash
+python skills/music-storyboard/scripts/deliver.py song.mp3 work output --profile work/limits.json --check-only
+```
+
+预检显示每段起止位置、时长、事件数和字符数，不写成品。脚本按完整镜头尝试不同组合，遇到超限会指出需要调整的镜头。复核后去掉 `--check-only` 即可导出。字符数包含时间标签、空格和换行。示例数值仅作演示，实际规格由使用者提供。详见[导演选择与模型限制](skills/music-storyboard/references/profiles.md)。
+
 ## 安装
 
 需要 Python 3.10 或以上、可从命令行调用的 FFmpeg，混剪还需要 ffprobe 和 libx264、AAC 编码器。自然语言工作流需要能读文件和运行脚本的 AI 助手。核心 Python 脚本只使用标准库。Git 用于克隆仓库。

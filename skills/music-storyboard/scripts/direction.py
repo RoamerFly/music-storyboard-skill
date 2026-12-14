@@ -144,6 +144,9 @@ def run(args):
         notes.append("字幕起点间隔不足 600 毫秒，复查是否只是排版换行")
     result = dict(duration_ms=track["duration_ms"], basis=args.basis, candidates=len(hits),
                   anchors=anchors, dynamics=dynamics.analyze(track), notes=notes)
+    if args.basis == "onset" and result["dynamics"]["trends"] and any(
+            h["strength"] < .1 for h in anchors if h["basis"]=="onset"):
+        notes.append("存在持续渐变和微弱起音，优先考虑连续动作，复听后再按弱起音切镜")
     if args.plan:
         review = subtitles.read_review(args.work, track)
         context = subtitles.reviewed_score(track, subtitles.cues(track, review), review)
