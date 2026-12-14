@@ -33,7 +33,7 @@ def prepare(args, wav):
                 onsets=hits,tempo_hint_bpm=bpm,rms_250ms=levels,lrc=lines)
 
 
-def bass_hits(audio):
+def bass_hits(audio, *, reference_pcm=None):
     # Two cascaded low-pass stages emphasize kick attacks over hats and vocals.
     cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i",str(audio.resolve()), "-vn",
            "-ac", "1", "-ar", "16000","-af", "highpass=f=32,lowpass=f=145,lowpass=f=145"]
@@ -46,6 +46,21 @@ def bass_hits(audio):
     # Compare a short attack with the preceding 80 ms, suppressing bass sustain.
     attacks = [max(0, sum(level[i:i+3])/3-max(level[max(0,i-8):i] or [0]))
                for i in range(len(level))]
+    if reference_pcm is not None:
+        # For direction.py the original mono 16 kHz samples are already available.
+        # Reject filter ringing from sharp, predominantly high-frequency attacks.
+        full = array.array("h", reference_pcm)
+        if sys.byteorder != "little":
+            full.byteswap()
+        if len(full) != len(samples):
+            raise ValueError("低频检测与全频副本长度不一致")
+        power = [sum(x*x for x in full[i:i+160])/160 for i in range(0,len(full),160)]
+        for i, amplitude in enumerate(attacks):
+            # Include the preceding 30 ms so a filter tail after an abrupt stop
+            # is compared against the source that caused it, not silence.
+            lo = max(0, i-3)
+            if amplitude and sum(x*x for x in level[lo:i+6]) < .12**2 * sum(power[lo:i+6]):
+                attacks[i] = 0
     peak = max(attacks)
     floor = max(45, peak*.14, statistics.median(attacks)*5)
     peaks = []

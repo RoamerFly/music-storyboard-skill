@@ -8,7 +8,9 @@ import subprocess
 import wave
 
 import direct
+import dynamics
 import mix_timing
+import revision
 import score
 import subtitles
 
@@ -29,10 +31,11 @@ def evidence(work, track, basis):
         direct.require((f.getframerate(), f.getnchannels(), f.getsampwidth()) == (score.RATE, 1, 2)
                        and round(f.getnframes()*1000/score.RATE) == track["duration_ms"],
                        "分析音频格式或时长不匹配，请重新分析")
-        hits, _, levels = score.features(f.readframes(f.getnframes()))
+        pcm = f.readframes(f.getnframes())
+        hits, _, levels = score.features(pcm)
     direct.require((hits, levels) == (track["onsets"], track["rms_250ms"]),
                    "分析音频与记录不匹配，请重新分析")
-    return mix_timing.bass_hits(excerpt)
+    return mix_timing.bass_hits(excerpt, reference_pcm=pcm)
 
 
 def select(track, hits, basis, pins=(), gap_ms=1400, limit=6):
@@ -96,6 +99,8 @@ def audit(plan, shots, anchors=()):
     for index, (raw, shot) in enumerate(zip(plan["shots"], shots), 1):
         start = shot["start"]
         inspect(raw["scene"], index, start)
+        for code, ms, message in revision.framing(plan["lock"], raw, shot):
+            warn(code, index, ms, message)
         if index > 1:
             previous = plan["shots"][index-2].get("out_state", {})
             current = raw.get("in_state", {})
@@ -135,14 +140,28 @@ def run(args):
         notes.append("没有该类候选，保留指定时刻，不补点")
     if any(b["ms"]-a["ms"] < args.gap_ms for a,b in zip(anchors, anchors[1:])):
         notes.append("指定时刻过近，已原样保留")
+    if args.basis == "phrase" and any(b["ms"]-a["ms"] < 600 for a,b in zip(hits,hits[1:])):
+        notes.append("字幕起点间隔不足 600 毫秒，复查是否只是排版换行")
     result = dict(duration_ms=track["duration_ms"], basis=args.basis, candidates=len(hits),
-                  anchors=anchors, notes=notes)
+                  anchors=anchors, dynamics=dynamics.analyze(track), notes=notes)
     if args.plan:
         review = subtitles.read_review(args.work, track)
         context = subtitles.reviewed_score(track, subtitles.cues(track, review), review)
         plan = direct.read(args.plan)
         shots = direct.compile_plan(context, plan)
         result.update(audit(plan, shots, anchors))
+        matched = [m["event_ms"] for m in result["nearest_events"]]
+        if len(set(matched)) != len(matched):
+            notes.append("多个目标共用最近动作，不能按多个动作计数，请逐一核对")
+        if getattr(args, "compare", None):
+            baseline = direct.read(args.compare)
+            direct.compile_plan(context, baseline)
+            result["revision"] = revision.compare(baseline, plan, args.pin)
+            for change in result["revision"]:
+                if change["status"] in ("missing", "moved", "no_baseline", "check_identity"):
+                    notes.append(f"{change['target_ms']} 毫秒处需要复查动作身份或时间，见 revision")
+    elif getattr(args, "compare", None):
+        raise ValueError("--compare 需要同时指定 --plan 修订稿")
     return result
 
 
@@ -153,6 +172,7 @@ if __name__ == "__main__":
     parser.add_argument("--gap-ms", type=int, default=1400)
     parser.add_argument("--limit", type=int, default=6)
     parser.add_argument("--plan", type=Path, help="review this plan against the chosen times")
+    parser.add_argument("--compare", type=Path, help="original plan to compare with --plan at pinned or all original events")
     parser.add_argument("--pin", type=int, action="append", default=[], help="fixed action time in ms, repeatable")
     parser.add_argument("--out", type=Path, help="create a new review JSON in the work directory")
     args = parser.parse_args()

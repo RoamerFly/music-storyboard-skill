@@ -75,6 +75,22 @@ python skills/music-storyboard/scripts/direction.py work --basis bass --pin 4000
 
 默认最多选 6 处，最小间距 1400 毫秒，可用 `--limit` 和 `--gap-ms` 调整。低频冲击可能来自其他乐器，字幕换行也可能出于排版需要。最近事件的时间差只能检查计划，还需判断所选动作是否恰当。导出时自动提醒短时间内动作过多、同帧事件、依赖前文和声明的道具状态变化等问题。详见[动作落点与分镜审查](skills/music-storyboard/references/direction.md)。
 
+### 让镜头跟着强弱变化
+
+分镜报告的 `dynamics` 用 250 毫秒窗口标记相对减弱、留白、回升和较强区间。比如画面在一段相对安静的时间里保持不动，纸船漂进树影，等到强度回升，船身才重新进入阳光。具体情绪由故事与用户要求决定。低频选点还会对照全频信号，减少高频短音产生的误报。细节和限制见[创作说明](skills/music-storyboard/references/direction.md)。
+
+### 修改分镜时保留关键动作
+
+> 第 4 秒松手的动作和时刻都别改。第二镜改成贴水侧拍，最后让纸船驶入一束光里。
+
+给原稿和修订稿里对应的动作使用相同的 `id`，例如 `"release"`。使用以下命令可检查动作提前、推迟、遗漏，或被其他动作占用原时刻的情况。报告同时列出两版正文，供复核动作含义。标识与检查结果不会写入提示词。
+
+```bash
+python skills/music-storyboard/scripts/direction.py work --basis manual --pin 4000 --compare work/first.json --plan work/revised.json
+```
+
+交付前还会检查固定机位和镜头移动是否冲突、当前景别能否看清指定动作。例如要求正面胸像时，鞋尖入水就需要另换构图。这些检查只提供修改线索，不能判断模型实际会生成什么。
+
 ### 交付前检查
 
 用图生视频制作短片时，可以从以下三方面检查分镜。
