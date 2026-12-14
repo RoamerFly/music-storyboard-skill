@@ -14,11 +14,12 @@ import stems
 from score import source_digest
 
 
-def visual_prompt(score, plan):
-    shots = direct.compile_plan(score, plan)
-    blocks = [f"{score['duration_ms']/1000:g} 秒。{plan['lock'].strip()}"]
-    for item, shot in zip(plan["shots"], shots):
-        lines = list(direct.ranges(shot, 0))
+def render_prompt(score, plan, shots, first, end):
+    origin = shots[first]["start"]
+    duration = shots[end-1]["end"] - origin
+    blocks = [f"{duration/1000:g} 秒。{plan['lock'].strip()}"]
+    for item, shot in zip(plan["shots"][first:end], shots[first:end]):
+        lines = list(direct.ranges(shot, origin))
         label, first = lines[0].split("　", 1)
         lines[0] = f"{label}　{item['scene'].strip()} {first}"
         blocks.append("\n".join(lines))
@@ -26,6 +27,41 @@ def visual_prompt(score, plan):
     direct.require(not direct.SOUND_CUE.search(result), "提示词中仍含声音指令")
     direct.check_lyrics(score, result)
     return result
+
+
+def visual_prompt(score, plan):
+    shots = direct.compile_plan(score, plan)
+    return render_prompt(score, plan, shots, 0, len(shots))
+
+
+def prompt_files(score, plan, max_clip_ms=None):
+    """Keep whole shots in order. Minimize part count, then duration variance."""
+    shots = direct.compile_plan(score, plan)
+    if max_clip_ms is not None:
+        direct.require(type(max_clip_ms) is int and max_clip_ms > 0, "单段上限须为正整数毫秒")
+    if max_clip_ms is None or max_clip_ms >= score["duration_ms"]:
+        return {"视频提示词.txt": render_prompt(score, plan, shots, 0, len(shots))}
+    # Each entry is (number of parts, sum of squared durations, previous cut).
+    dp = [(0, 0, 0)]
+    for i, shot in enumerate(shots):
+        best = None
+        for j in range(i, -1, -1):
+            length = shot["end"] - shots[j]["start"]
+            if length > max_clip_ms:
+                break
+            count, cost, _ = dp[j]
+            candidate = count + 1, cost + length**2, j
+            if best is None or candidate < best:
+                best = candidate
+        if best is None:
+            raise ValueError(f"第 {i+1} 镜超过 {max_clip_ms} 毫秒，请在动作收势处拆镜并补写新镜开场")
+        dp.append(best)
+    cuts = [len(shots)]
+    while cuts[-1]:
+        cuts.append(dp[cuts[-1]][2])
+    cuts.reverse()
+    return {f"视频提示词-{i:02}.txt": render_prompt(score, plan, shots, a, b)
+            for i, (a, b) in enumerate(zip(cuts, cuts[1:]), 1)}
 
 
 def export_performance(ready, wav, score, plan, rows, stems_dir=None):
@@ -69,7 +105,8 @@ def export_performance(ready, wav, score, plan, rows, stems_dir=None):
     (folder/"shots.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
 
 
-def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0, stems_dir=None):
+def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0, stems_dir=None,
+            singer_kit=False, max_clip_ms=None):
     score = direct.read(work / "score.json")
     if not audio.is_file() or audio.name != score["source"]:
         raise ValueError("原始文件与分析记录不匹配，请确认歌曲或重新分析")
@@ -84,7 +121,7 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0, stems
     rows = subtitles.cues(score, review)
     context = subtitles.reviewed_score(score, rows, review)
     storyboard = direct.read(plan or work / "plan.json")
-    prompt = visual_prompt(context, storyboard)
+    prompts = prompt_files(context, storyboard, max_clip_ms)
     if review.get("status")=="instrumental" and any(
             s.get("role")=="singer" for s in storyboard["shots"]):
         raise ValueError("选段已标为无人声，请核对歌手镜头或选择演唱版")
@@ -107,9 +144,11 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0, stems
                 raise ValueError("MP3 解码长度不符，请改用 WAV")
         ready = temp / "ready"
         ready.mkdir()
-        (ready / "视频提示词.txt").write_text(prompt, encoding="utf-8")
+        for name, prompt in prompts.items():
+            (ready / name).write_text(prompt, encoding="utf-8")
         subtitles.write_srt(ready / "歌词字幕.srt", rows)
-        export_performance(ready,wav,context,storyboard,rows,stems_dir)
+        if singer_kit or stems_dir:
+            export_performance(ready,wav,context,storyboard,rows,stems_dir)
         source.rename(ready / ("配乐." + fmt))
         for number in itertools.count(1):
             dest = out if number == 1 else out.with_name(f"{out.name}-v{number:02}")
@@ -128,6 +167,8 @@ if __name__ == "__main__":
     parser.add_argument("work", type=Path, help="directory with score.json and plan.json")
     parser.add_argument("out", type=Path, help="new delivery directory")
     parser.add_argument("--plan", type=Path)
+    parser.add_argument("--max-clip-ms", type=int, help="group whole shots into standalone prompts up to this duration")
+    parser.add_argument("--singer-kit", action="store_true", help="also export per-singer postproduction files")
     parser.add_argument("--stems-dir",type=Path,help="export synchronized isolated vocals per singer shot")
     parser.add_argument("--format", choices=("wav", "mp3"), default="wav", dest="fmt")
     parser.add_argument("--fade-in", type=int, default=0, help="milliseconds")

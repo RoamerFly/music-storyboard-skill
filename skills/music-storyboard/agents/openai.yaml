@@ -1,4 +1,4 @@
 interface:
   display_name: "音乐分镜"
-  short_description: "编排歌手与剧情分镜，校准演唱镜头，按鼓点或歌词混剪视频并导出字幕"
-  default_prompt: "请用 $music-storyboard 把所附音乐和多段视频剪成 15 秒短片，优先踩低频鼓点，保留完整动作，不按歌词选镜。"
+  short_description: "根据音乐和参考图写分时视频提示词，裁出对应配乐并导出歌词字幕"
+  default_prompt: "请用 $music-storyboard 选出这首歌的 15 秒高潮，按参考图设计角色动作，给我可直接复制的分时视频提示词、配乐片段和独立歌词字幕。"

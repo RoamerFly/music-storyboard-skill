@@ -100,7 +100,8 @@ def check_text(obj, *keys):
 SOUND_CUE = re.compile(
     r"音乐(?!盒)|歌曲|音频|音轨|原曲|原唱|配乐|伴奏|歌词|歌声|听歌|唱到|唱响|唱歌|"
     r"节拍|重拍|鼓点|卡点|尾音|长音|音效|对白|对[口嘴][型形]|[”」』]字(?:落下|响起)|"
-    r"\b(?:bgm|soundtrack|audio|music|lyrics|beat|beats|lip[- ]?sync)\b", re.I)
+    r"演唱|吟唱|哼唱|副歌|主歌|旋律|节奏|拍子|人声|声音|声轨|音符响起|听到|听见|"
+    r"(?<![a-z])(?:bgm|soundtrack|audio|music|lyrics?|beats?|lip[- ]?sync|singing|vocals?)(?![a-z])", re.I)
 
 
 def visual_text(obj, key):

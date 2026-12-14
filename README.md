@@ -1,12 +1,169 @@
 # 音乐分镜 · Music Storyboard
 
-**给一首歌，说清想怎么拍、怎么剪。** 音乐分镜可以编排歌手表演与剧情镜头，校准演唱视频和录音的时间，按节奏、鼓点或故事混剪成 MP4。准备图生视频时，可以先拿到纯视觉提示词、配乐和独立 SRT 字幕。
+**给一首歌和一句创作需求，拿到可直接复制的视频提示词。** 可附角色图或运镜参考。音乐分镜把你选定的鼓点、歌词意象或情绪转折写成有起止时间的可见动作，裁出同一段配乐，有可用唱词时另附 SRT 字幕。视频模型只需读提示词和指定的参考图。
 
-> 用 $music-storyboard 做 15 秒副歌 MV。开头是主唱近景，话筒低于唇线。中间插入车窗外的夜景，第 10 秒切回主唱，接上同一句的后半段。保留原曲，另存字幕。
+> 用 $music-storyboard 选 15 秒副歌，按参考图写视频提示词。先给主唱近景，再切到车窗外的夜景，第 10 秒切回主唱。我的模型一次最多生成 5 秒，每段都要能直接复制。
 
-[歌手镜头与对口型](#歌手镜头与对口型) · [人声分离与逐字字幕](#人声分离与逐字字幕) · [音乐混剪](#音乐混剪) · [输入要求](#输入要求) · [分镜设计](#分镜设计) · [安装](#安装) · [离线示例](#离线示例) · [歌词校对](skills/music-storyboard/references/lyrics.md) · [优化计划](docs/ROADMAP.md)
+默认到提示词交付为止。可以在没有视频模型、显卡或额外 API 密钥的环境里完成分镜。已有素材混剪、口型后期和本机试生成按明确需求调用，不自动补拍。
 
-## 本地制作与可编辑工程
+**[输入要求](#输入要求) · [分镜设计](#分镜设计) · [默认交付与分段](#图生视频分镜的默认交付) · [安装](#安装) · [离线示例](#离线示例)**
+
+[歌手镜头与对口型](#歌手镜头与对口型) · [人声分离与逐字字幕](#人声分离与逐字字幕) · [音乐混剪](#音乐混剪) · [歌词校对](skills/music-storyboard/references/lyrics.md) · [优化计划](docs/ROADMAP.md)
+
+## 输入要求
+
+**新建分镜需要音源和一句创作意图。混剪再加上待剪视频。** 例如附上 `song.mp3`，输入“用 $music-storyboard 选 15 秒高潮，拍一场雨后的重逢，其他自由发挥”。
+
+| 输入 | 要求 | 示例 |
+|---|---|---|
+| 音源 | 新建必需，附文件或给出助手可访问的路径 | MP3、WAV、FLAC 或带音轨的 MP4。只有歌名时无法按具体录音裁音和校时 |
+| 创作需求 | 新建必需，一句话即可 | 想拍的主体、故事、氛围，或“自动选高潮，自由发挥” |
+| 待剪视频 | 混剪必需，至少两个不同视频 | 注明必用、禁用、可裁切范围和目标动作，禁止剪入的参考片单独列出 |
+| 演唱素材 | 单机位对时只需一段视频 | 同版参考声轨或已知时间偏移。重绘嘴型时准备清晰的单人近景，可附同长度人声 |
+| 参考资源 | 按指定素材创作时提供，并注明用途 | 角色图保留服装，场景图参考构图，视频只取第 2–5 秒的运镜 |
+| 选段与输出 | 可选，默认 15 秒高潮、9:16、WAV | 原曲第 35–50 秒、横屏、目标平台、保存目录 |
+| 歌词线索 | 可选，有唱词时助手会按条件检索核对 | 歌手、现场版或录音室版、官方链接、LRC、歌词文本 |
+
+### 可复制的需求示例
+
+把文件名换成自己的附件或路径，删除不需要的行。只改已有分镜时，可以直接指明上一版和要改的部分。
+
+```text
+$music-storyboard
+音源：song.mp3，自动选 15 秒高潮。
+需求：女孩本来要追上末班车，最后决定留下。直到最后一次切镜才看清她的脸。
+角色图：actor.jpg，保留发型和衣着，背景可换。
+参考视频：style.mp4，只参考第 2–5 秒的低机位跟拍，忽略原声和人物。
+输出：9:16 竖屏，整段提示词、WAV 和独立歌词字幕。
+```
+
+上例的参考视频只供助手分析镜头语言。希望直接使用已有画面时，请明确哪些文件是[待剪视频](#音乐混剪)。
+
+### 提示词效果示例
+
+下面是基于[示例分镜](demo/plan.json)的视觉指令节选。
+
+| 片内时间 | 给视频生成模型的动作 |
+|---|---|
+| 0–2 秒 | 微距固定。车窗光扫过指节，拇指把车票一角压出折痕。 |
+| 4–5 秒 | 低机位向右跟拍。右脚踏进一小片暖色倒影，水纹散开。 |
+| 8–9 秒 | 她收回重心，鞋尖停在安全线内，摄影机也停稳。 |
+| 9–10 秒 | 保持构图，双脚不动。 |
+| 10 秒切镜 | 最后一扇车窗掠过她的眼睛，暖光退去，第一次看清她的脸。 |
+
+动作时间是导演目标。生成模型可能提前或延后完成动作，成片仍需回看。
+
+## 分镜设计
+
+用图生视频制作短片时，可以从以下三方面检查分镜。
+
+1. **对准动作完成时间。** 镜头可以不切。比如 0–3.48 秒完成一次接叶动作，3.48–7.17 秒把叶子捧起再被风带走。字幕换行、动作落点与切镜时间可以各自独立。
+2. **校对的是手上这版录音。** 宿主查询艺人或厂牌发布的词句，字幕按本地实唱校时。新分析会保存原文件 SHA-256，导出前能发现同名文件被替换。若已核对句首与句尾，可[同时检查片头和片尾](skills/music-storyboard/references/lyrics.md#选段两端检查)。
+3. **画面和后期素材分开改。** 使用同一选段起点，分别输出分时动作、原曲切片和独立字幕。提示词、逐镜复制、整段复制都检查常见声音指令与歌词复述。检查基于规则，创作后仍需读回核对。
+
+## 图生视频分镜的默认交付
+
+```text
+成品/歌名-角色名-15秒/
+├── 视频提示词.txt
+├── 配乐.wav
+└── 歌词字幕.srt
+```
+
+- **提示词**只描述可见的角色、动作、环境和镜头。不会要求视频模型听歌、理解歌词或读取音轨。
+- **配乐**从原始文件按选段裁出，默认 WAV，可指定 MP3。提示词和字幕使用同一段的相对时间。
+- **字幕**使用 UTF-8 SRT。纯音乐不生成空字幕。无法可靠定位唱词时，助手应说明缺失或未核实的内容。
+
+默认 15 秒、9:16，可指定区间、时长、画幅、创作意图和输出位置。同名目录依次加 `-v02`、`-v03`，保留旧版。分析记录和审核草稿单独存放在 `.music-storyboard/`。
+
+### 视频模型一次只能生成几秒
+
+直接告诉助手每次能生成多久。比如 15 秒分成三段各 5 秒，先在计划的 0、5000、10000 毫秒设计独立镜头，明确每镜开始时人物的朝向、手势、道具与光线。准备好分析和计划后运行
+
+```bash
+python skills/music-storyboard/scripts/deliver.py song.mp3 work output --max-clip-ms 5000
+```
+
+生成 `视频提示词-01.txt` 至 `视频提示词-03.txt`，每段重述角色设定，从 0 秒计时。依次生成画面，拼接后配上同目录完整的 WAV 与 SRT。上限只限制最长时长，脚本会合并放得下的连续镜头。单镜超限会标出需要改写的镜头，保留原动作和时刻供调整。
+
+## 安装
+
+需要 Python 3.10 或以上、可从命令行调用的 FFmpeg，混剪还需要 ffprobe 和 libx264、AAC 编码器。自然语言工作流需要能读文件和运行脚本的 AI 助手。核心 Python 脚本只使用标准库。Git 用于克隆仓库。
+
+分轨和中文逐字校时为可选扩展，使用 NumPy、PyTorch、torchaudio 及对应本地权重，逐字校时还需要 ONNX Runtime 与配套词表。默认不下载模型。试听页和逐字校时页包含媒体，请仅在本地使用。
+
+### Windows PowerShell
+
+```powershell
+git clone https://github.com/RoamerFly/music-storyboard-skill.git
+Set-Location music-storyboard-skill
+python --version
+ffmpeg -version
+$homeDir = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME ".codex" }
+$skills = Join-Path $homeDir "skills"
+New-Item -ItemType Directory -Path $skills -Force | Out-Null
+$dest = Join-Path $skills "music-storyboard"
+if (Test-Path $dest) { throw "目标目录已存在，请先核对本地修改" }
+Copy-Item -Recurse -LiteralPath .\skills\music-storyboard -Destination $dest
+```
+
+### macOS / Linux
+
+```bash
+git clone https://github.com/RoamerFly/music-storyboard-skill.git
+cd music-storyboard-skill
+python3 --version
+ffmpeg -version
+skills_dir="${CODEX_HOME:-$HOME/.codex}/skills"
+mkdir -p "$skills_dir"
+test ! -e "$skills_dir/music-storyboard" && cp -R skills/music-storyboard "$skills_dir/"
+```
+
+打开新会话，调用 `$music-storyboard`。仓库名带有 `-skill`，实际安装的目录名为 `music-storyboard`。也可直接让助手读取 [SKILL.md](skills/music-storyboard/SKILL.md) 并按其说明工作。
+
+## 离线示例
+
+在仓库根目录运行以下命令。部分系统需把 `python` 换成 `python3`。
+
+```bash
+python demo/run.py
+```
+
+脚本使用 [Python 合成的原创器乐](demo/compose.py) 和已写好的分镜，不需要 API Key、用户歌曲或网络。
+
+1. 打开 `build/demo/listen.html`，试听并点击时间线跳转，用按钮复制整段或单镜提示词。
+2. 查看 `build/output/` 中的提示词和 15 秒 WAV。器乐示例没有歌词。
+3. 再次运行时，成品会另存新目录。示例工作文件仍在 `build/demo/`。
+
+这个例子演示从已有计划到成品的过程。使用自己的歌曲时，由助手理解素材、选择乐句并写分镜，脚本负责测量、检查和导出。
+
+## 用自己的素材
+
+| 步骤 | 谁来做 | 关注点 |
+|---|---|---|
+| 识别版本和歌词 | 助手联网检索艺人、厂牌或认证频道，再对照平台时间歌词 | 区分原唱、翻唱和变速版，避开重复副歌错位 |
+| 选段 | `highlights.py` 初筛，助手试听并调整 | 最大平均功率不一定对应完整乐句 |
+| 分析和校时 | `score.py`、`subtitles.py` | 起音、相对音量、LRC 偏移、字幕重叠及截断 |
+| 写分镜 | 助手根据参考图和剧情编写 `plan.json` | 把关键动作的完成时刻写清楚，保留动作准备与余韵 |
+| 导出 | `deliver.py` | 生成干净的成品目录，按片内时间排列所有动作 |
+
+脚本的时间参数统一使用毫秒。示例从原曲 35 秒处截取 15 秒。可省略 `--lrc`，但无时间歌词仍需助手对照实际演唱校时。
+
+```bash
+python skills/music-storyboard/scripts/highlights.py song.mp3 --length 15000
+python skills/music-storyboard/scripts/score.py song.mp3 work --start 35000 --length 15000 --lrc song.lrc
+```
+
+助手按[歌词核对约定](skills/music-storyboard/references/lyrics.md)写入 `work/lyrics-review.json`，依据 [Skill 说明](skills/music-storyboard/SKILL.md)写入 `work/plan.json` 后继续。
+
+```bash
+python skills/music-storyboard/scripts/subtitles.py work
+python skills/music-storyboard/scripts/deliver.py song.mp3 work build/my-clip
+```
+
+可加 `--format mp3` 改为 MP3，或用 `--fade-in 12 --fade-out 140` 指定首尾淡化。单次分析支持 0.5–180 秒，较长作品按乐段处理。
+
+## 可选的本地制作与可编辑工程
 
 > 给两首曲子各留一段完整副歌，换歌时交叉淡化一秒。按运动方向选相邻镜头，主唱保持原速。给我成片、可调入点的时间线和剪映草稿。
 
@@ -25,7 +182,7 @@
 
 | 手上的素材 | 可以怎么做 | 得到什么 |
 |---|---|---|
-| 歌曲、角色图或文字设定 | 设计正面表演、换气、视线、手势和穿插的剧情或乐器特写 | 全片分镜，另附每个演唱镜头的独立提示词、等长 WAV 和适用的局部字幕 |
+| 歌曲、角色图或文字设定 | 设计正面表演、换气、视线、手势和穿插的剧情或乐器特写 | 默认交付提示词、配乐与可用字幕。需要逐镜后期包时加 `--singer-kit` 或指定 `--stems-dir` |
 | 已跟唱的视频，带同版参考声轨 | 自动估算固定偏移，切回歌手时接着原曲的时间走。静音素材可指定已知偏移 | 原画面配录音室音轨的 MP4 和对时记录 |
 | 已有清晰单人近景，需要改变嘴型 | 使用可选的本地口型模型重绘。可单独用人声驱动，成片保留完整配乐 | 单镜演唱视频，供后续混剪 |
 
@@ -106,149 +263,6 @@ python skills/music-storyboard/scripts/montage.py song.mp3 a.mp4 b.mp4 c.mp4 --f
 
 - `edit/混剪.mp4` 每两个低频起音换一次镜头。
 - `story/混剪.mp4` 结合节奏与[分段主题](demo/coast-guide.json)，让列车在第 5 秒经过指定位置，结尾留给灯塔。
-
-## 输入要求
-
-**新建分镜需要音源和一句创作意图。混剪再加上待剪视频。** 例如附上 `song.mp3`，输入“用 $music-storyboard 选 15 秒高潮，拍一场雨后的重逢，其他自由发挥”。
-
-| 输入 | 要求 | 示例 |
-|---|---|---|
-| 音源 | 新建必需，附文件或给出助手可访问的路径 | MP3、WAV、FLAC 或带音轨的 MP4。只有歌名时无法按具体录音裁音和校时 |
-| 创作需求 | 新建必需，一句话即可 | 想拍的主体、故事、氛围，或“自动选高潮，自由发挥” |
-| 待剪视频 | 混剪必需，至少两个不同视频 | 注明必用、禁用、可裁切范围和目标动作，禁止剪入的参考片单独列出 |
-| 演唱素材 | 单机位对时只需一段视频 | 同版参考声轨或已知时间偏移。重绘嘴型时准备清晰的单人近景，可附同长度人声 |
-| 参考资源 | 按指定素材创作时提供，并注明用途 | 角色图保留服装，场景图参考构图，视频只取第 2–5 秒的运镜 |
-| 选段与输出 | 可选，默认 15 秒高潮、9:16、WAV | 原曲第 35–50 秒、横屏、目标平台、保存目录 |
-| 歌词线索 | 可选，有唱词时助手会按条件检索核对 | 歌手、现场版或录音室版、官方链接、LRC、歌词文本 |
-
-### 可复制的需求示例
-
-把文件名换成自己的附件或路径，删除不需要的行。只改已有分镜时，可以直接指明上一版和要改的部分。
-
-```text
-$music-storyboard
-音源：song.mp3，自动选 15 秒高潮。
-需求：女孩本来要追上末班车，最后决定留下。直到最后一次切镜才看清她的脸。
-角色图：actor.jpg，保留发型和衣着，背景可换。
-参考视频：style.mp4，只参考第 2–5 秒的低机位跟拍，忽略原声和人物。
-输出：9:16 竖屏，整段提示词、WAV 和独立歌词字幕。
-```
-
-上例的参考视频只供助手分析镜头语言。希望直接使用已有画面时，请明确哪些文件是[待剪视频](#音乐混剪)。
-
-### 提示词效果示例
-
-下面是基于[示例分镜](demo/plan.json)的视觉指令节选。
-
-| 片内时间 | 给视频生成模型的动作 |
-|---|---|
-| 0–2 秒 | 微距固定。车窗光扫过指节，拇指把车票一角压出折痕。 |
-| 4–5 秒 | 低机位向右跟拍。右脚踏进一小片暖色倒影，水纹散开。 |
-| 8–9 秒 | 她收回重心，鞋尖停在安全线内，摄影机也停稳。 |
-| 9–10 秒 | 保持构图，双脚不动。 |
-| 10 秒切镜 | 最后一扇车窗掠过她的眼睛，暖光退去，第一次看清她的脸。 |
-
-动作时间是导演目标。生成模型可能提前或延后完成动作，成片仍需回看。
-
-## 分镜设计
-
-用图生视频制作短片时，可以从以下三方面检查分镜。
-
-1. **对准动作完成时间。** 镜头可以不切。比如 0–3.48 秒完成一次接叶动作，3.48–7.17 秒把叶子捧起再被风带走。字幕换行、动作落点与切镜时间可以各自独立。
-2. **校对的是手上这版录音。** 宿主查询艺人或厂牌发布的词句，字幕按本地实唱校时。新分析会保存原文件 SHA-256，导出前能发现同名文件被替换。若已核对句首与句尾，可[同时检查片头和片尾](skills/music-storyboard/references/lyrics.md#选段两端检查)。
-3. **画面和后期素材分开改。** 使用同一选段起点，分别输出分时动作、原曲切片和独立字幕。提示词、逐镜复制、整段复制都检查常见声音指令与歌词复述。检查基于规则，创作后仍需读回核对。
-
-## 图生视频分镜的默认交付
-
-```text
-成品/歌名-角色名-15秒/
-├── 视频提示词.txt
-├── 配乐.wav
-└── 歌词字幕.srt
-```
-
-- **提示词**只描述可见的角色、动作、环境和镜头。不会要求视频模型听歌、理解歌词或读取音轨。
-- **配乐**从原始文件按选段裁出，默认 WAV，可指定 MP3。提示词和字幕使用同一段的相对时间。
-- **字幕**使用 UTF-8 SRT。纯音乐不生成空字幕。无法可靠定位唱词时，助手应说明缺失或未核实的内容。
-
-默认 15 秒、9:16，可指定区间、时长、画幅、创作意图和输出位置。同名目录依次加 `-v02`、`-v03`，保留旧版。分析记录和审核草稿单独存放在 `.music-storyboard/`。
-
-## 安装
-
-需要 Python 3.10 或以上、可从命令行调用的 FFmpeg，混剪还需要 ffprobe 和 libx264、AAC 编码器。自然语言工作流需要能读文件和运行脚本的 AI 助手。核心 Python 脚本只使用标准库。Git 用于克隆仓库。
-
-分轨和中文逐字校时为可选扩展，使用 NumPy、PyTorch、torchaudio 及对应本地权重，逐字校时还需要 ONNX Runtime 与配套词表。默认不下载模型。试听页和逐字校时页包含媒体，请仅在本地使用。
-
-### Windows PowerShell
-
-```powershell
-git clone https://github.com/RoamerFly/music-storyboard-skill.git
-Set-Location music-storyboard-skill
-python --version
-ffmpeg -version
-$homeDir = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME ".codex" }
-$skills = Join-Path $homeDir "skills"
-New-Item -ItemType Directory -Path $skills -Force | Out-Null
-$dest = Join-Path $skills "music-storyboard"
-if (Test-Path $dest) { throw "目标目录已存在，请先核对本地修改" }
-Copy-Item -Recurse -LiteralPath .\skills\music-storyboard -Destination $dest
-```
-
-### macOS / Linux
-
-```bash
-git clone https://github.com/RoamerFly/music-storyboard-skill.git
-cd music-storyboard-skill
-python3 --version
-ffmpeg -version
-skills_dir="${CODEX_HOME:-$HOME/.codex}/skills"
-mkdir -p "$skills_dir"
-test ! -e "$skills_dir/music-storyboard" && cp -R skills/music-storyboard "$skills_dir/"
-```
-
-打开新会话，调用 `$music-storyboard`。仓库名带有 `-skill`，实际安装的目录名为 `music-storyboard`。也可直接让助手读取 [SKILL.md](skills/music-storyboard/SKILL.md) 并按其说明工作。
-
-## 离线示例
-
-在仓库根目录运行以下命令。部分系统需把 `python` 换成 `python3`。
-
-```bash
-python demo/run.py
-```
-
-脚本使用 [Python 合成的原创器乐](demo/compose.py) 和已写好的分镜，不需要 API Key、用户歌曲或网络。
-
-1. 打开 `build/demo/listen.html`，试听并点击时间线跳转，用按钮复制整段或单镜提示词。
-2. 查看 `build/output/` 中的提示词和 15 秒 WAV。器乐示例没有歌词。
-3. 再次运行时，成品会另存新目录。示例工作文件仍在 `build/demo/`。
-
-这个例子演示从已有计划到成品的过程。使用自己的歌曲时，由助手理解素材、选择乐句并写分镜，脚本负责测量、检查和导出。
-
-## 用自己的素材
-
-| 步骤 | 谁来做 | 关注点 |
-|---|---|---|
-| 识别版本和歌词 | 助手联网检索艺人、厂牌或认证频道，再对照平台时间歌词 | 区分原唱、翻唱和变速版，避开重复副歌错位 |
-| 选段 | `highlights.py` 初筛，助手试听并调整 | 最大平均功率不一定对应完整乐句 |
-| 分析和校时 | `score.py`、`subtitles.py` | 起音、相对音量、LRC 偏移、字幕重叠及截断 |
-| 写分镜 | 助手根据参考图和剧情编写 `plan.json` | 把关键动作的完成时刻写清楚，保留动作准备与余韵 |
-| 导出 | `deliver.py` | 生成干净的成品目录，按片内时间排列所有动作 |
-
-脚本的时间参数统一使用毫秒。示例从原曲 35 秒处截取 15 秒。可省略 `--lrc`，但无时间歌词仍需助手对照实际演唱校时。
-
-```bash
-python skills/music-storyboard/scripts/highlights.py song.mp3 --length 15000
-python skills/music-storyboard/scripts/score.py song.mp3 work --start 35000 --length 15000 --lrc song.lrc
-```
-
-助手按[歌词核对约定](skills/music-storyboard/references/lyrics.md)写入 `work/lyrics-review.json`，依据 [Skill 说明](skills/music-storyboard/SKILL.md)写入 `work/plan.json` 后继续。
-
-```bash
-python skills/music-storyboard/scripts/subtitles.py work
-python skills/music-storyboard/scripts/deliver.py song.mp3 work build/my-clip
-```
-
-可加 `--format mp3` 改为 MP3，或用 `--fade-in 12 --fade-out 140` 指定首尾淡化。单次分析支持 0.5–180 秒，较长作品按乐段处理。
 
 ## 能力边界与隐私
 

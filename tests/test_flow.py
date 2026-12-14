@@ -64,6 +64,46 @@ class Flow(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             highlights.cut(music,self.out,0,3000)
 
+    def test_standalone_prompts_with_continuous_media(self):
+        direct.save(self.out/"score.json", self.s)
+        direct.save(self.out/"lyrics-review.json", {
+            **{k:self.s[k] for k in ("source","source_start_ms","duration_ms")},
+            "cues":[dict(ms=9700,end_ms=10600,text="窗外的风景")],
+        })
+        direct.save(self.out/"plan.json",self.p)
+        folder = deliver.deliver(self.music,self.out,self.out/"split",max_clip_ms=10000)
+        self.assertEqual({p.name for p in folder.iterdir()},
+                         {"视频提示词-01.txt","视频提示词-02.txt","歌词字幕.srt","配乐.wav"})
+        a,b = [p.read_text(encoding="utf8") for p in sorted(folder.glob("*.txt"))]
+        self.assertTrue(a.startswith("10 秒。"+self.p["lock"]))
+        self.assertTrue(b.startswith("5 秒。"+self.p["lock"]))
+        self.assertIn("首帧",b)
+        self.assertIn("0–2 秒",b)
+        self.assertIn("4–5 秒",b)
+        self.assertNotIn("10 秒",b)
+        self.assertIn("00:00:09,700 --> 00:00:10,600",(folder/"歌词字幕.srt").read_text(encoding="utf8"))
+        with wave.open(str(folder/"配乐.wav")) as src:
+            self.assertEqual(src.getnframes(),15*src.getframerate())
+
+    def test_prompt_limit_preserves_actions(self):
+        with self.assertRaisesRegex(ValueError,"第 2 镜"):
+            deliver.prompt_files(self.s,self.p,5000)
+        with self.assertRaisesRegex(ValueError,"正整数"):
+            deliver.prompt_files(self.s,self.p,0)
+        parts = deliver.prompt_files(self.s,self.p,6000)
+        self.assertEqual(len(parts),3)
+        self.assertIn("0–1 秒",parts["视频提示词-02.txt"])
+        self.assertEqual(deliver.prompt_files(self.s,self.p,15000),
+                         {"视频提示词.txt": deliver.visual_prompt(self.s,self.p)})
+
+    def test_visual_only_clips(self):
+        for cue in ("跟随BGM转身","听到副歌","开始演唱","按节奏闪烁","无需audio输入"):
+            self.p["shots"][-1]["ending"]=cue
+            with self.assertRaisesRegex(ValueError,"声音指令"):
+                deliver.prompt_files(self.s,self.p,6000)
+        self.p["shots"][-1]["ending"]="合上音乐盒。"
+        self.assertIn("音乐盒",deliver.prompt_files(self.s,self.p,6000)["视频提示词-03.txt"])
+
     def test_continuity(self):
         self.s["source_start_ms"]=35000
         self.p["shots"][1]["start"]=4037

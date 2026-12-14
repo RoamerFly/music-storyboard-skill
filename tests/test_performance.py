@@ -89,7 +89,9 @@ class Singer(unittest.TestCase):
         review["cues"] = [{"ms":3500,"end_ms":5400,"text":"一缕微光"},{"ms":8300,"end_ms":10100,"text":"那朵云"}]
         direct.save(self.work/"lyrics-review.json",review)
         direct.save(self.work/"plan.json",plan)
-        out = deliver.deliver(self.music,self.work,self.work/"ready")
+        standard = deliver.deliver(self.music,self.work,self.work/"standard")
+        self.assertEqual({p.name for p in standard.iterdir()}, {"视频提示词.txt","配乐.wav","歌词字幕.srt"})
+        out = deliver.deliver(self.music,self.work,self.work/"ready",singer_kit=True)
         bundle = out/"演唱镜头"
         self.assertEqual(len(list(bundle.glob("*.wav"))),1)
         with wave.open(str(bundle/"shot-02.wav")) as part,wave.open(str(self.music)) as full:
