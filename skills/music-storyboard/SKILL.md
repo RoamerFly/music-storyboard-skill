@@ -52,6 +52,12 @@ python scripts/score.py "song.mp3" "work" --start 35000 --length 15000 --fps 24 
 
 ## 创作计划
 
+按[动作落点与分镜审查](references/direction.md)把需求转成可见结果。先选主依据。低频冲击用 `bass`，一般起音用 `onset`，词义或歌手分句可参考 `phrase`，只锁定具体时刻用 `manual`。用户指定的动作完成时间优先，用 `--pin` 保留。只改风格时沿用原来的关键时刻。
+
+```powershell
+python scripts/direction.py work --basis bass --limit 6
+```
+
 使用当前宿主阅读图片、分析语义并写 UTF-8 的 work/plan.json，不需要额外密钥。每个片段优先选择有意义的动作，避免每拍切镜。15 秒短片通常安排 4–7 个动作区间，选一到三个关键瞬间，给表演留下准备和收势。可以让同一物件的第二次出现改变含义。镜头切换由剧情决定。
 
 ```json
@@ -80,6 +86,8 @@ python scripts/score.py "song.mp3" "work" --start 35000 --length 15000 --fps 24 
 - 将字幕换行、动作完成与剪辑切点分别规划。每个关键时刻都要能从画面判断动作是否完成。前镜的结束姿势、道具位置、视线和运动方向要能接到后镜首帧。按用户指定的平台保留角色参考，禁止把歌词、字幕台词或音轨占位符当作画面要求。
 
 ## 默认交付
+
+写好计划后，沿用选点参数并加 `--plan work/plan.json` 复核。读回正文检查角色、道具、视线、动作密度及镜头能否看清动作。核对每个指定时刻对应的动作，修改后复测。不要为了匹配所有候选而添加多余动作。多套方案共用同一个选段，各自保留独立的计划和成品目录。
 
 ```powershell
 python scripts/deliver.py "song.mp3" "work" "成品/歌名-角色名-15秒"

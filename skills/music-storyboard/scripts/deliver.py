@@ -8,6 +8,7 @@ import tempfile
 import wave
 
 import direct
+import direction
 import highlights
 import subtitles
 import stems
@@ -20,8 +21,8 @@ def render_prompt(score, plan, shots, first, end):
     blocks = [f"{duration/1000:g} 秒。{plan['lock'].strip()}"]
     for item, shot in zip(plan["shots"][first:end], shots[first:end]):
         lines = list(direct.ranges(shot, origin))
-        label, first = lines[0].split("　", 1)
-        lines[0] = f"{label}　{item['scene'].strip()} {first}"
+        label, opening = lines[0].split("　", 1)
+        lines[0] = f"{label}　{item['scene'].strip()} {opening}"
         blocks.append("\n".join(lines))
     result = "\n\n".join(blocks) + "\n"
     direct.require(not direct.SOUND_CUE.search(result), "提示词中仍含声音指令")
@@ -35,8 +36,11 @@ def visual_prompt(score, plan):
 
 
 def prompt_files(score, plan, max_clip_ms=None):
+    return group_prompts(score, plan, direct.compile_plan(score, plan), max_clip_ms)
+
+
+def group_prompts(score, plan, shots, max_clip_ms):
     """Keep whole shots in order. Minimize part count, then duration variance."""
-    shots = direct.compile_plan(score, plan)
     if max_clip_ms is not None:
         direct.require(type(max_clip_ms) is int and max_clip_ms > 0, "单段上限须为正整数毫秒")
     if max_clip_ms is None or max_clip_ms >= score["duration_ms"]:
@@ -121,7 +125,10 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0, stems
     rows = subtitles.cues(score, review)
     context = subtitles.reviewed_score(score, rows, review)
     storyboard = direct.read(plan or work / "plan.json")
-    prompts = prompt_files(context, storyboard, max_clip_ms)
+    shots = direct.compile_plan(context, storyboard)
+    prompts = group_prompts(context, storyboard, shots, max_clip_ms)
+    for note in direction.audit(storyboard, shots)["warnings"]:
+        print(f"复核第 {note['shot']} 镜 {note['ms']} ms / {note['message']}")
     if review.get("status")=="instrumental" and any(
             s.get("role")=="singer" for s in storyboard["shots"]):
         raise ValueError("选段已标为无人声，请核对歌手镜头或选择演唱版")
