@@ -13,8 +13,25 @@ python scripts/song_context.py song.mp3 work --lrc song.lrc --chroma --out work/
 
 - `windows` 以原曲为零点，每十秒一个区间。最后一格可短于十秒。`around_clip` 以选段时长向两边展开，触及原曲边缘就截短，没有相邻材料时返回 null。相对幅度使用覆盖该区间的 100 毫秒格估算，仅在同一文件内比较。
 - `similar_envelopes` 比较强弱轮廓。选装 NumPy 后加 `--chroma`，用十二个音级上的能量分布寻找相似乐段。两种方法都跳过不足四秒的片段、过于平稳的特征以及与选段交叠的位置。最多保留三个候选。分值用于安排复听顺序，不能证明重复歌词、同一版本或确切句首。转调、变速、不同配器会影响匹配。
-- `--lrc` 使用原曲时间，只把选段前后各两个有文本的时间组留在本地报告，负的 `clip_ms` 表示选段之前。没有相邻歌词就保留空白。同一时间的译文与原词归到一组。连续两行及以上、合计至少六个归一化字符完全相同时，`matching_line_starts_ms` 列出原曲中候选组的起点。行拆分不同或时间缺失会漏检。不能把另一遍时间复制进本段字幕。
+- `--lrc` 使用原曲时间，前后各保留两个有文本的时间组，负的 `clip_ms` 表示选段之前。同刻的译文和原词属于同一组，每组只取一种文本。连续两行及以上、合计至少六个归一化字符逐行相同时，`matching_line_starts_ms` 列出候选起点。`regrouped_matches` 补充整句拼接后完全相同的其他位置，允许分行不同或整句只占一行，仍须至少六个归一化字符。缺字或从一句中间开始可能漏检。
 - `clip_status` 沿用片段校对记录，前后文不自动继承认证。只提供了片段 LRC 时，听原录音前后各一句，按[官方歌词核对](lyrics.md)查找上下文。无法核实时只根据已有资料构思。纯节奏分析用 `--rhythm-only`，不传 LRC。
+
+## 版本与分行核对
+
+用建立选段 work/score.json 的原文件检索。版本检索需要 FFmpeg 和 NumPy，建议取有清晰变化的 8–20 秒，最短 4 秒。默认在原文件内找重复段，排除原选段和重叠区域。指定 --target 可以对照另一个音频或视频的第一条音轨。文件内容相同仍排除自身。
+
+```sh
+python scripts/versions.py original.mp3 work --out work/repeats.json
+python scripts/versions.py original.mp3 work --target alternate.wav --plan work/plan.json --target-work alternate-work --out work/compare.json
+python scripts/line_review.py work reference.txt --out work/lines.json
+```
+
+1. **先定位**。检索 0.8–1.2 倍时长、十二种半音移位，最多保留三处不重叠的候选。start_ms、end_ms 相对目标文件，duration_ratio 为目标时长除以原选段时长，semitones 是目标相对原曲的音级偏移，按八度折叠到 −6 至 +5。检查整段 similarity 及最弱四分之一段 weakest_quarter。它们只用于排序和筛选。50 毫秒分析步长、非匀速演唱、改编或很短的片段会影响结果。no_candidate 时需人工找段。
+2. **再核词**。纯节奏省略 --target-work，脚本不读歌词核对文件。词义任务先复听，再用目标录音的[全曲工程](full-mv.md)做对照，支持在同一首歌里比较两遍副歌。脚本核对两边的文件摘要。首句估计位置前后 600 毫秒内有起句、整段归一化文本一致时标 same_text。附近有行却未匹配标 check_difference，材料不足标 unknown。无词句匹配时返回 no_text_match，保留旋律候选供复听。匹配听校稿不会提高其来源等级。
+3. **复核动作**。省略 --plan 就只找段。提供计划时，review_actions 按编号列出原片内时刻、原曲时刻和估算的目标时刻。指定字幕工程时只对 same_text 候选列出动作。用户需要歌词语义但没有目标字幕时，先听目标录音，不可把纯旋律匹配当作唱词相同。分别核对段首、中部和尾句，重新分析目标录音并在新工程改稿，禁止将 estimated_target_ms 直接写成字幕、锁定时刻或交付结果。
+4. **诊断分行**。reference.txt 只放对应选段的 UTF-8 原文，每行一句。核对整曲时加 --full，提供全曲原文。与选段或全曲核对稿比较，时间相对该工程起点。merged 保留原行间起点，check_split 把没有依据的分界留为 null。check_text、ambiguous_repeat 及 differences 指向待复听内容。字符区间从零起、右端不含，按去标点后的文本计算。重复句缺漏的位置可能不唯一，需复听上下文。已有来源核对失败时仍可诊断，诊断报告固定为 unverified。确认后按[字幕规则](lyrics.md)另行核对。
+
+以上命令只写新报告，不覆盖计划、字幕或成品。报告留在工作目录。
 
 ## 设计故事
 

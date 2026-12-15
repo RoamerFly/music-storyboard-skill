@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 import direct
+import line_review
 import score
 import subtitles
 
@@ -146,9 +147,10 @@ def neighbors(lines, start, length, rows):
             if len(span)==len(target) and all(word in {subtitles.normalized(x) for x in groups[at]}
                                                for word,at in zip(target,span)):
                 matches.append(t)
+    regrouped = [x for x in line_review.occurrences(groups,target) if x["start_ms"] not in matches]
     return dict(before=extract([t for t in times if t<start][-2:]),
                 after=extract([t for t in times if t>=start+length][:2]),
-                in_clip_groups=len(selected),matching_line_starts_ms=matches)
+                in_clip_groups=len(selected),matching_line_starts_ms=matches,regrouped_matches=regrouped)
 
 
 def analyze(audio,work,lrc=None,rhythm_only=False,chroma=False):
