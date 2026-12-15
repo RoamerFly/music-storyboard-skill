@@ -6,6 +6,7 @@
 /build/
 /work/
 /demo/*
+!/demo/build_site.py
 !/demo/compose.py
 !/demo/run.py
 !/demo/montage.py
@@ -50,6 +51,8 @@ full-prompt.txt
 *.jpeg
 *.png
 *.webp
+!/site/platform.wav
+!/site/preview.png
 
 # Environment and Python
 .env
