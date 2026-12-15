@@ -18,6 +18,11 @@ words.json
 words-reviewed*.json
 stems.json
 lyrics-review.json
+full-score.json
+mv.json
+分镜试听.html
+分段时间表.csv
+视频提示词*.txt
 score.json
 timeline.json
 prompts.md
