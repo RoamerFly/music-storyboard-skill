@@ -12,7 +12,8 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome",headless=True,
                                  proxy={"server":args.proxy} if args.proxy else None)
     page = browser.new_page(reduced_motion="reduce")
-    errors = []
+    errors,tracks = [],[]
+    page.on("request",lambda r:tracks.append(r.url) if r.url.endswith("/platform.wav") else None)
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.add_init_script("""Object.defineProperty(navigator,'clipboard',
         {value:{writeText:async text=>window.copied=text}})""")
@@ -52,5 +53,7 @@ with sync_playwright() as pw:
     assert page.locator("#dialog").is_visible()
     assert page.evaluate("getSelection().toString().includes('竖屏')")
     assert not errors,errors
+    if args.url.startswith("https://"):
+        assert len(tracks)==1,tracks
     print("PASS",args.url,"6 widths, audio, seek, shots, copy payloads, fallback, 5 editable briefs")
     browser.close()

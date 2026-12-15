@@ -135,11 +135,14 @@ footer .wrap{padding:18px 0;gap:8px 16px}footer span{width:100%}
 
 .editor label{font-weight:600}
 @media(min-width:931px){
+.split,.hero{align-items:start;align-content:center}
+.steps h3:first-child{margin-top:0}
 header.nav{position:absolute;inset:0 0 auto;z-index:2}
 .hero{min-height:100svh;padding-top:120px}
 #install .split{min-height:calc(100svh - 90px)}
 }
 @media(max-width:650px){
+.hero{min-height:calc(100svh - 64px);padding-bottom:20px}
 #lines{min-height:0;padding-bottom:9px}
 #lines div{padding-block:2px}
 .note{display:none}
