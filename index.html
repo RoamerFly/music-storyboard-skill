@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="page-type" content="software"><meta name="site-kind" content="software">
-<meta name="description" content="音乐分镜 Music Storyboard 为视频创作者把节奏和歌词意象写成分时视觉提示词。试听原创器乐《末班车之后》，切换镜头并复制提示词。">
+<meta name="description" content="音乐分镜 Music Storyboard 是面向视频创作者的通用 AI Skill，把节奏和歌词意象写成分时视觉提示词。试听原创器乐《末班车之后》，切换镜头并复制提示词。">
 <title>音乐分镜 · Music Storyboard</title>
 <link rel="canonical" href="https://roamerfly.github.io/music-storyboard-skill/">
 <link rel="icon" href="mark.svg">
@@ -14,7 +14,7 @@
 <meta property="og:url" content="https://roamerfly.github.io/music-storyboard-skill/">
 <meta property="og:image" content="https://roamerfly.github.io/music-storyboard-skill/preview.png">
 <link rel="stylesheet" href="style.css?v=2">
-<script defer src="score.js"></script><script defer src="app.js?v=2"></script>
+<script defer src="score.js"></script><script defer src="app.js?v=3"></script>
 </head>
 <body>
 <header class="nav"><div class="wrap"><a href="#top" class="brand"><img src="mark.svg" alt="" width="34" height="34">音乐分镜 <span>Music Storyboard</span></a>
@@ -52,17 +52,17 @@
 <div id="materials"></div><div class="row"><button class="primary" id="copy-brief" type="button">复制需求</button><span id="feedback" role="status"></span></div></div>
 </div></section>
 <section id="install"><div class="wrap split">
-<div><p class="eyebrow">安装指南</p><h2>在 Codex 中<br>启用音乐分镜</h2>
-<p>音频处理用到 Python 3.10 或更高版本和 FFmpeg。歌词检索、图片理解和分镜创作由宿主助手完成。</p>
+<div><p class="eyebrow">安装指南</p><h2>给你的助手<br>装上音乐分镜</h2>
+<p>音乐分镜是一款通用 AI Skill。选择能读取文件、运行脚本的助手，准备好 Python 3.10 或更高版本和 FFmpeg。</p>
 <a class="primary" href="https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/music-storyboard-v1.0.zip">下载 v1.0 ZIP ↓</a></div>
 <div class="steps">
-<h3>01　解压技能包</h3><p>把整个 <code>music-storyboard</code> 文件夹放进技能目录，确认下面的文件路径存在。</p>
-<code class="path">~/.codex/skills/music-storyboard/SKILL.md</code>
+<h3>01　解压并加载</h3><p>把完整文件夹放入助手指定的技能目录，重新加载技能。也可以放在工作区，让助手直接阅读下面的文件并按说明操作。</p>
+<code class="path">music-storyboard/SKILL.md</code>
 <h3>02　检查本地工具</h3><p>在终端运行下面两条命令。部分系统需将 python 换成 python3。</p>
 <pre>python --version
 ffmpeg -version</pre>
-<h3>03　新建会话，附上音频</h3><p>输入 <code>$music-storyboard</code> 和你的需求。助手默认交付提示词、配乐和有时间依据的字幕。视频生成端只需画面提示词与指定参考图。</p>
-<a href="https://github.com/RoamerFly/music-storyboard-skill#安装">其他安装方式 ↗</a>
+<h3>03　附上音频，说出需求</h3><p>试着说「请用音乐分镜选出 15 秒高潮，按参考图设计三个镜头」。也可以<a href="#brief">复制上面的需求模板</a>，再补充你的想法。</p>
+<a href="https://github.com/RoamerFly/music-storyboard-skill/blob/main/docs/GUIDE.md#安装">完整安装指南 ↗</a>
 </div>
 </div></section></main>
 <footer class="closing"><div class="wrap"><span>音乐分镜 · Music Storyboard</span><a href="https://github.com/RoamerFly/music-storyboard-skill#输入要求">使用文档 ↗</a><a href="https://github.com/RoamerFly/music-storyboard-skill/issues">反馈问题 ↗</a><a href="https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.0">Release ↗</a></div></footer>

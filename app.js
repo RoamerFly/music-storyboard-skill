@@ -143,7 +143,7 @@ const modes = [
   ['混剪','音频和至少两段待剪视频','用现有视频规划 15 秒竖屏混剪。每两个鼓点考虑一次切换，优先保留完整动作。避免重复使用素材区间。先给带时间码的剪辑清单，不渲染视频。']
 ]
 let chosen = 0
-const drafts = modes.map(([name,materials,request])=>'$music-storyboard\n\n'+request+(name==='混剪'?'':'\n\n每条画面提示词独立计时，只写可见动作和镜头。另附对应配乐，有可校准的唱词时导出 SRT。'))
+const drafts = modes.map(([name,materials,request])=>'请使用音乐分镜（music-storyboard）处理以下需求。\n\n'+request+(name==='混剪'?'':'\n\n每条画面提示词独立计时，只写可见动作和镜头。另附对应配乐，有可校准的唱词时导出 SRT。'))
 const saved = drafts.slice()
 const choices = modes.map(([name],i)=>{
   const b = document.createElement('button')
