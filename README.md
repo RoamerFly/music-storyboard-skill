@@ -1,6 +1,6 @@
 # 音乐分镜 · Music Storyboard
 
-把一首歌和一句创作需求，变成**带时间的纯视觉视频提示词**。可附角色图、场景图或运镜参考。助手负责听音乐、核对唱词和安排动作，视频模型只需读取画面指令与指定的参考图。
+音乐分镜是一款面向视频创作者的**通用 AI Skill**。给助手一首歌和一句创作需求，就能获得**带时间的纯视觉视频提示词**。可附角色图、场景图或运镜参考。助手负责听音乐、核对唱词和安排动作，视频模型只需读取画面指令与指定的参考图。
 
 **[在线试听与体验](https://roamerfly.github.io/music-storyboard-skill/)**　·　[下载 v1.0 技能包](https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/music-storyboard-v1.0.zip)　·　[安装](#安装)　·　[完整使用指南](docs/GUIDE.md)　·　[发布说明](https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.0)
 
@@ -20,25 +20,23 @@
 
 ## 安装
 
-1. 准备支持读取文件、执行脚本的助手，以及 **Python 3.10+ 和 FFmpeg**。在终端运行 `python --version` 和 `ffmpeg -version` 确认环境。部分系统需使用 `python3`。
-2. 下载 [music-storyboard-v1.0.zip](https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/music-storyboard-v1.0.zip)，可用 [SHA256SUMS.txt](https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/SHA256SUMS.txt) 校验。解压后复制整个 `music-storyboard` 文件夹。已有安装时先保留自己的修改。
-3. 新开会话，附上音频，输入 `$music-storyboard` 和创作要求。
+准备一个能读取文件、运行脚本的 AI 助手，以及 **Python 3.10+ 和 FFmpeg**。下载 [music-storyboard-v1.0.zip](https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/music-storyboard-v1.0.zip)，可用 [SHA256SUMS.txt](https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/SHA256SUMS.txt) 校验。解压后保留完整的 `music-storyboard` 文件夹。
 
-Codex 默认安装完成后，应能找到下面的文件。若已设置 `CODEX_HOME`，使用该目录下的 `skills` 文件夹。
-
-| 系统 | 技能入口 |
+| 助手支持的方式 | 如何使用 |
 |---|---|
-| Windows | `%USERPROFILE%\.codex\skills\music-storyboard\SKILL.md` |
-| macOS / Linux | `~/.codex/skills/music-storyboard/SKILL.md` |
+| 通过 Skill 加载 | 将整个文件夹放入助手指定的技能目录，重新加载技能，选择「音乐分镜」或 `music-storyboard`。 |
+| 直接读取文件 | 把文件夹放在助手可访问的工作区，告诉它「请先阅读 `music-storyboard/SKILL.md`，按其中的流程处理附件」。 |
 
-[从 Git 安装、依赖与离线示例](docs/GUIDE.md#安装)　·　[其他助手可直接读取 SKILL.md](skills/music-storyboard/SKILL.md)
+加载后，附上音频，用自然语言描述想拍的画面即可。具体安装位置和加载方式由助手决定。
+
+[从 Git 安装、依赖与离线示例](docs/GUIDE.md#安装)　·　[查看 SKILL.md](skills/music-storyboard/SKILL.md)
 
 ## 输入要求
 
 最少提供**一个可访问的音源和一句创作意图**。音源可以是 MP3、WAV、FLAC 或带音轨的视频。只给歌名无法按具体录音校时。
 
 ```text
-$music-storyboard
+请用音乐分镜（music-storyboard）帮我设计一段短片。
 从附件中选 15 秒高潮。用图一的角色，图二只参考灯光。
 她一路追到站台，最后决定留下。先拍手里的车票，最后才看清她的脸。
 9:16 竖屏，每条最多 5 秒。保留人物造型和列车方向。

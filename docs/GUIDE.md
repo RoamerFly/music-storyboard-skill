@@ -4,7 +4,7 @@
 
 **给一首歌和一句创作需求，拿到可直接复制的视频提示词。** 可附角色图或运镜参考。音乐分镜把你选定的鼓点、歌词意象或情绪转折写成有起止时间的可见动作，裁出同一段配乐，有可用唱词时另附 SRT 字幕。视频模型只需读提示词和指定的参考图。
 
-> 用 $music-storyboard 选 15 秒副歌，按参考图写视频提示词。先给主唱近景，再切到车窗外的夜景，第 10 秒切回主唱。我的模型一次最多生成 5 秒，每段都要能直接复制。
+> 用音乐分镜选 15 秒副歌，按参考图写视频提示词。先给主唱近景，再切到车窗外的夜景，第 10 秒切回主唱。我的模型一次最多生成 5 秒，每段都要能直接复制。
 
 默认到提示词交付为止。可以在没有视频模型、显卡或额外 API 密钥的环境里完成分镜。已有素材混剪、口型后期和本机试生成按明确需求调用，不自动补拍。
 
@@ -14,7 +14,7 @@
 
 ## 输入要求
 
-**新建分镜需要音源和一句创作意图。混剪再加上待剪视频。** 例如附上 `song.mp3`，输入“用 $music-storyboard 选 15 秒高潮，拍一场雨后的重逢，其他自由发挥”。
+**新建分镜需要音源和一句创作意图。混剪再加上待剪视频。** 例如附上 `song.mp3`，输入“用音乐分镜选 15 秒高潮，拍一场雨后的重逢，其他自由发挥”。
 
 | 输入 | 要求 | 示例 |
 |---|---|---|
@@ -31,7 +31,7 @@
 把文件名换成自己的附件或路径，删除不需要的行。只改已有分镜时，可以直接指明上一版和要改的部分。
 
 ```text
-$music-storyboard
+请使用音乐分镜（music-storyboard）处理以下需求。
 音源：song.mp3，自动选 15 秒高潮。
 需求：女孩本来要追上末班车，最后决定留下。直到最后一次切镜才看清她的脸。
 角色图：actor.jpg，保留发型和衣着，背景可换。
@@ -130,7 +130,7 @@ python skills/music-storyboard/scripts/direction.py work --basis manual --pin 40
 
 ## 整曲 MV 分镜
 
-> 用 $music-storyboard 给整首歌做竖屏分镜。前奏留给空站台，第一次副歌让两个角色擦肩，第二次换到对面站台，终于认出彼此。每条最多 10 秒、一个镜头。给我一页能逐段试听和复制的清单。
+> 用音乐分镜给整首歌做竖屏分镜。前奏留给空站台，第一次副歌让两个角色擦肩，第二次换到对面站台，终于认出彼此。每条最多 10 秒、一个镜头。给我一页能逐段试听和复制的清单。
 
 助手先复听录音、核对唱词，确定哪些动作需要保留，哪些段落适合换视角。每条 TXT 都从零开始，包含本段角色的外形和服装。空镜可以不带角色图。脚本检查登记的造型、道具状态及生成限制，遇到无法切分的镜头会给出乐段位置。
 
@@ -193,40 +193,53 @@ python skills/music-storyboard/scripts/deliver.py song.mp3 work output --profile
 
 ## 安装
 
-也可下载 v1.0 的 `music-storyboard-v1.0.zip`，解压后将整个 `music-storyboard` 文件夹放到助手的技能目录。Codex 默认目录为 `~/.codex/skills/`。确认文件夹内直接包含 SKILL.md。更新前保留本地改动，重新打开会话加载技能。
+音乐分镜是一款通用 AI Skill。下载 [v1.0 技能包](https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/music-storyboard-v1.0.zip)，解压并保留完整的 `music-storyboard` 文件夹。入口文件 [SKILL.md](../skills/music-storyboard/SKILL.md) 会引用同一目录中的脚本和参考资料。
+
+- **助手提供技能目录**　将文件夹复制到该目录，按助手的说明重新加载技能，选择「音乐分镜」或 `music-storyboard`。更新前先保留本地改动。
+- **助手可以直接读取工作区**　将文件夹放在项目中，告诉助手「请先阅读 `music-storyboard/SKILL.md`，按其中的流程处理我附上的歌曲」。如果从仓库根目录开始，入口是 `skills/music-storyboard/SKILL.md`。
 
 需要 Python 3.10 或以上、可从命令行调用的 FFmpeg，混剪还需要 ffprobe 和 libx264、AAC 编码器。自然语言工作流需要能读文件和运行脚本的 AI 助手。核心 Python 脚本只使用标准库。Git 用于克隆仓库。
 
 分轨和中文逐字校时为可选扩展，使用 NumPy、PyTorch、torchaudio 及对应本地权重，逐字校时还需要 ONNX Runtime 与配套词表。默认不下载模型。试听页和逐字校时页包含媒体，请仅在本地使用。
 
-### Windows PowerShell
+### 从 Git 获取
+
+已下载技能包的用户可以跳过这一步。以下命令会克隆仓库并检查依赖。选择直接读取工作区时，打开克隆得到的项目即可。需要安装到技能目录时，在提示处输入助手指定的目录路径，留空则跳过复制。
+
+#### Windows PowerShell
 
 ```powershell
 git clone https://github.com/RoamerFly/music-storyboard-skill.git
 Set-Location music-storyboard-skill
 python --version
 ffmpeg -version
-$homeDir = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME ".codex" }
-$skills = Join-Path $homeDir "skills"
-New-Item -ItemType Directory -Path $skills -Force | Out-Null
-$dest = Join-Path $skills "music-storyboard"
-if (Test-Path $dest) { throw "目标目录已存在，请先核对本地修改" }
-Copy-Item -Recurse -LiteralPath .\skills\music-storyboard -Destination $dest
+$skills = Read-Host "技能目录的完整路径（可留空）"
+if ($skills) {
+    $dest = Join-Path $skills "music-storyboard"
+    if (Test-Path -LiteralPath $dest) { throw "目标目录已存在，请先核对本地修改" }
+    New-Item -ItemType Directory -Path $skills -Force | Out-Null
+    Copy-Item -Recurse -LiteralPath .\skills\music-storyboard -Destination $dest
+}
 ```
 
-### macOS / Linux
+#### macOS / Linux
 
 ```bash
 git clone https://github.com/RoamerFly/music-storyboard-skill.git
 cd music-storyboard-skill
 python3 --version
 ffmpeg -version
-skills_dir="${CODEX_HOME:-$HOME/.codex}/skills"
-mkdir -p "$skills_dir"
-test ! -e "$skills_dir/music-storyboard" && cp -R skills/music-storyboard "$skills_dir/"
+read -r -p "技能目录的完整路径（可留空） " skills_dir
+if [ -n "$skills_dir" ]; then
+    if [ -e "$skills_dir/music-storyboard" ]; then
+        echo "目标目录已存在，请先核对本地修改"
+    else
+        mkdir -p "$skills_dir" && cp -R skills/music-storyboard "$skills_dir/"
+    fi
+fi
 ```
 
-打开新会话，调用 `$music-storyboard`。仓库名带有 `-skill`，实际安装的目录名为 `music-storyboard`。也可直接让助手读取 [SKILL.md](../skills/music-storyboard/SKILL.md) 并按其说明工作。
+加载后，附上一首歌，试着说「请用音乐分镜选 15 秒高潮，按鼓点安排三个镜头」。如果助手无法读取附件，请提供它能访问的本地路径。
 
 ## 离线示例
 
@@ -308,7 +321,7 @@ python skills/music-storyboard/scripts/montage.py song.wav take.mp4 --singer-off
 
 ## 回片动作校时
 
-> 用 $music-storyboard 把主唱和剧情两条视频剪成一支 MV。让花瓣落在手心时对上“落”字，路灯亮起时对上最后一拍。切回主唱时接着原来的演唱，给我一份可以逐帧看的结果。
+> 用音乐分镜把主唱和剧情两条视频剪成一支 MV。让花瓣落在手心时对上“落”字，路灯亮起时对上最后一拍。切回主唱时接着原来的演唱，给我一份可以逐帧看的结果。
 
 助手先看带帧号的画面索引，逐帧确认动作、表情和运镜。剪辑器将确认帧对准指定毫秒或歌词字头，保留主唱时间线。成片导出后再次解码找回目标画面。对适合测量的道具、灯光或局部运动，也可以使用区域检测。素材变更、动作缺失或时间冲突时会提示复查。
 
@@ -324,7 +337,7 @@ python skills/music-storyboard/scripts/event_index.py singer.mp4 story.mp4 --fps
 
 ## 人声分离与逐字字幕
 
-> 用 $music-storyboard 选 15 秒副歌。按鼓组切镜，保留原混音。歌词逐字高亮，时间拿不准的字标出来，给我一份能本地试听和调整的版本。
+> 用音乐分镜选 15 秒副歌。按鼓组切镜，保留原混音。歌词逐字高亮，时间拿不准的字标出来，给我一份能本地试听和调整的版本。
 
 | 目标 | 如何处理 |
 |---|---|
@@ -339,7 +352,7 @@ python skills/music-storyboard/scripts/event_index.py singer.mp4 story.mp4 --fps
 
 附上一首音乐和至少两个待剪视频，直接告诉助手想看什么。**切镜时刻、画面选择、字幕开关可以分开决定。** 只想踩鼓点时，无需提供或检索歌词。
 
-> 用 $music-storyboard 把这四段旅行视频混剪成 15 秒。前半段每四拍切一次，后半段加快到两拍一次。第 8 秒脚落地，不必切镜。只留配乐，不加字幕。
+> 用音乐分镜把这四段旅行视频混剪成 15 秒。前半段每四拍切一次，后半段加快到两拍一次。第 8 秒脚落地，不必切镜。只留配乐，不加字幕。
 
 | 创作需求 | 助手怎样做 |
 |---|---|

@@ -41,13 +41,14 @@ with sync_playwright() as pw:
     page.locator("#play").click()
     page.wait_for_function("active===1 && !audio.paused",timeout=8000)
     page.locator("#play").click()
+    assert page.locator("#install .path").inner_text()=="music-storyboard/SKILL.md"
     for i in range(5):
         page.locator("#modes button").nth(i).click()
         page.locator("#copy-brief").click()
-        assert page.evaluate("window.copied.startsWith('$music-storyboard') && window.copied===saved[chosen]")
+        assert page.evaluate("window.copied.startsWith('请使用音乐分镜') && window.copied===saved[chosen]")
     page.locator("#request").fill("custom")
     page.locator("#reset").click()
-    assert page.locator("#request").input_value().startswith("$music-storyboard")
+    assert page.locator("#request").input_value().startswith("请使用音乐分镜")
     page.evaluate("() => { navigator.clipboard.writeText=()=>Promise.reject(new Error('test fallback')) }")
     page.locator("#copy").click()
     assert page.locator("#dialog").is_visible()
