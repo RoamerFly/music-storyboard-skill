@@ -55,6 +55,21 @@ $music-storyboard
 
 ## 分镜设计
 
+### 同一首歌里，怎样分清两遍相似的副歌
+
+> 同一段旋律第一次像在等人，第二次只剩她自己。请选第二遍，用一个前后变化的小动作表达，不需要人物说话。
+
+音乐分镜可以查看整曲强弱、选段前后文和重复乐段候选，结合本地录音复听与歌词核对来选段。每段提示词仍从零开始，视频生成端不用接收音乐。整曲分析只需本地 FFmpeg 和 Python，音级分布对照可选装 NumPy。
+
+已有选段分析和多份分镜时可以运行
+
+```bash
+python skills/music-storyboard/scripts/song_context.py song.mp3 work --out work/context.json
+python skills/music-storyboard/scripts/concepts.py work work/a.json work/b.json --pin 4000 --out work/choices.json
+```
+
+需要时给第一条命令加 `--lrc song.lrc` 或 `--chroma`。相似旋律可能对应不同唱词，歌词时刻仍以手上的版本为准。第二条命令列出两份计划在第 4 秒的动作、开场与收势、可见性问题和重复内容。创意取舍由助手阅读实际画面描述后完成。详见[整曲上下文与创意评审](skills/music-storyboard/references/context.md)。
+
 ### 同一段音乐可以有不同的画面
 
 | 创作需求 | 用什么决定时刻 | 一种拍法 |
