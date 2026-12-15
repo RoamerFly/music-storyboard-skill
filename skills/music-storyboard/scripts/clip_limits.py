@@ -48,12 +48,16 @@ def limits(profile, max_clip_ms, plan):
     return cfg
 
 
+def check_images(cfg, text, label):
+    if cfg.get("max_images")==0 and re.search(r"参考图|如图|附图|(?<!构)图[一二三四五六七八九1-9]|reference image",text,re.I):
+        raise ValueError(f"{label}仍要求参考图，请改为明确的外观描写")
+
+
 def partition(shots, cfg, render):
     """Return (first, end, text) slices. A non-generatable prefix may join a later shot."""
     def group(a,b):
         text = render(a,b)
-        if cfg.get("max_images")==0 and re.search(r"参考图|如图|附图|(?<!构)图[一二三四五六七八九1-9]|reference image",text,re.I):
-            raise ValueError(f"第 {a+1}–{b} 镜仍要求参考图，请改为明确的外观描写")
+        check_images(cfg, text, f"第 {a+1}–{b} 镜")
         return a,b,text
 
     n = len(shots)

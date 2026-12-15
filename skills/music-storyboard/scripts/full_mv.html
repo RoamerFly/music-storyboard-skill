@@ -49,6 +49,7 @@ function show(i){
  $('section').textContent=pad(i+1)+'　'+p.section;
  $('meta').textContent=stamp(p.start_ms,true)+' – '+stamp(p.end_ms,true)+'　'+p.duration_ms/1000+' 秒　'+p.chars+' 字符';
  if(p.reference_images!=null)$('meta').textContent+='　参考图 '+p.reference_images+' 张';
+ if(p.trim_ms)$('meta').textContent+='　生成 '+p.generated_ms/1000+' 秒，保留前 '+p.keep_ms/1000+' 秒';
  $('prompt').textContent=p.text;$('notice').textContent='';
  $('prev').disabled=i===0;$('next').disabled=i===parts.length-1;
 }

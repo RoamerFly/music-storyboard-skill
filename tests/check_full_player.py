@@ -27,6 +27,8 @@ with sync_playwright() as pw:
         assert abs(page.evaluate("audio.currentTime")*1000-part["start_ms"]) < 1
         expected = (args.folder / part["file"]).read_text(encoding="utf8")
         assert page.locator("#prompt").text_content() == expected
+        if part.get("trim_ms"):
+            assert "保留前 " in page.locator("#meta").text_content()
         page.locator("#copy").click()
         assert page.evaluate("window.copied") == expected
     assert page.locator("#next").is_disabled()

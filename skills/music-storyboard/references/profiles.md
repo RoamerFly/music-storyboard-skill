@@ -37,6 +37,8 @@
 
 ## 预检与改写
 
+需要比较多种时长、处理切点或规划裁尾时，先读[切点诊断与衔接](cuts.md)。单一规格沿用下方命令。
+
 ```bash
 python scripts/deliver.py song.mp3 work output --plan work/plan.json --profile work/limits.json --check-only
 ```
