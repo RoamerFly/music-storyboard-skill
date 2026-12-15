@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN" data-type="software" data-radius="soft" data-buttons="pill">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="page-type" content="software"><meta name="site-kind" content="software">
+<meta name="description" content="音乐分镜 Music Storyboard 为视频创作者把节奏和歌词意象写成分时视觉提示词。试听原创器乐《末班车之后》，切换镜头并复制提示词。">
+<title>音乐分镜 · Music Storyboard</title>
+<link rel="canonical" href="https://roamerfly.github.io/music-storyboard-skill/">
+<link rel="icon" href="mark.svg">
+<meta name="theme-color" content="#0f0f0f">
+<meta property="og:title" content="音乐分镜 · Music Storyboard">
+<meta property="og:description" content="15 秒，3 个镜头。试听《末班车之后》，看看音乐怎样变成分镜提示词。">
+<meta property="og:url" content="https://roamerfly.github.io/music-storyboard-skill/">
+<meta property="og:image" content="https://roamerfly.github.io/music-storyboard-skill/preview.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="score.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a href="#top" class="brand"><img src="mark.svg" alt="" width="34" height="34">音乐分镜 <span>Music Storyboard</span></a>
+<nav aria-label="主导航"><a href="#demo">试听分镜</a><a href="#brief">写需求</a><a href="#install">安装指南</a></nav>
+<a class="github" href="https://github.com/RoamerFly/music-storyboard-skill">GitHub <span aria-hidden="true">↗</span></a></div></header>
+<main id="top">
+<section id="demo"><div class="hero wrap">
+<div class="intro" data-enter>
+<a class="release" href="https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.0"><b>v1.0</b> 查看发布说明 <span>↗</span></a>
+<h1>把音乐写成<br><em>视频分镜</em></h1>
+<p>给创作助手一首歌和一句想法。它会把鼓点、歌词意象和情绪转折写成带时间的画面动作，配好同一段音频和可校准的字幕。</p>
+<div class="actions"><a class="primary" href="https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/music-storyboard-v1.0.zip">下载技能包 <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a><a class="secondary" href="#install">如何安装 <span>↓</span></a></div>
+<div class="note">Python 3.10+　/　FFmpeg　/　无需额外模型密钥</div>
+</div>
+<div class="app-frame" data-enter>
+<div class="cover"><img src="station.svg" width="1200" height="550" alt="原创封面插画，戴红围巾的旅人看着列车驶过黄昏的站台">
+<div class="track"><div><small>原创器乐 · 分镜试听</small><strong>末班车之后</strong></div><a href="platform.wav" download="末班车之后.wav" aria-label="下载示例音频 WAV">下载 WAV ↓</a></div></div>
+<div class="console">
+<audio id="audio" preload="metadata" src="platform.wav"></audio>
+<div class="transport"><button type="button" id="play" aria-label="播放示例"><svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg></button>
+<div class="wave"><div id="levels" aria-hidden="true"></div><input id="seek" type="range" min="0" max="15000" step="10" value="0" aria-label="拖动试听进度"></div>
+<output id="clock">00:00 <span>/ 00:15</span></output></div>
+<div class="shots" role="group" aria-label="跳转到镜头"></div>
+<div class="caption"><strong id="scene"></strong><button id="copy" type="button">复制单镜提示词</button></div>
+<div id="lines"></div>
+<div class="bar"><span>9:16 竖屏 · 3 镜 · 15 秒</span><button id="show" type="button">查看完整提示词 <span>↗</span></button></div>
+<div id="notice" role="status"></div></div></div>
+</div></section>
+<section id="brief"><div class="wrap split">
+<div><p class="eyebrow">创作需求</p><h2>这段音乐，<br>你想怎么拍？</h2>
+<p>先选一个方向，把需求复制给装有音乐分镜的助手，再附上自己的素材。页面只播放本站示例，不接收上传。</p>
+<div id="modes" role="group" aria-label="选择创作方向"></div></div>
+<div class="editor"><div class="row"><label for="request">给助手的需求</label><button id="reset" type="button">恢复示例</button></div>
+<textarea id="request" rows="9" spellcheck="false"></textarea>
+<div id="materials"></div><div class="row"><button class="primary" id="copy-brief" type="button">复制需求</button><span id="feedback" role="status"></span></div></div>
+</div></section>
+<section id="install"><div class="wrap split">
+<div><p class="eyebrow">安装指南</p><h2>在 Codex 中<br>启用音乐分镜</h2>
+<p>音频处理用到 Python 3.10 或更高版本和 FFmpeg。歌词检索、图片理解和分镜创作由宿主助手完成。</p>
+<a class="primary" href="https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/music-storyboard-v1.0.zip">下载 v1.0 ZIP ↓</a></div>
+<div class="steps">
+<h3>01　解压技能包</h3><p>把整个 <code>music-storyboard</code> 文件夹放进技能目录，确认下面的文件路径存在。</p>
+<code class="path">~/.codex/skills/music-storyboard/SKILL.md</code>
+<h3>02　检查本地工具</h3><p>在终端运行下面两条命令。部分系统需将 python 换成 python3。</p>
+<pre>python --version
+ffmpeg -version</pre>
+<h3>03　新建会话，附上音频</h3><p>输入 <code>$music-storyboard</code> 和你的需求。助手默认交付提示词、配乐和有时间依据的字幕。视频生成端只需画面提示词与指定参考图。</p>
+<a href="https://github.com/RoamerFly/music-storyboard-skill#安装">其他安装方式 ↗</a>
+</div>
+</div></section></main>
+<footer class="closing"><div class="wrap"><span>音乐分镜 · Music Storyboard</span><a href="https://github.com/RoamerFly/music-storyboard-skill#输入要求">使用文档 ↗</a><a href="https://github.com/RoamerFly/music-storyboard-skill/issues">反馈问题 ↗</a><a href="https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.0">Release ↗</a></div></footer>
+<dialog id="dialog" aria-labelledby="dialog-title">
+<div class="row"><h2 id="dialog-title">整段提示词</h2><button id="close" aria-label="关闭" type="button">关闭 ×</button></div>
+<pre id="prompt" tabindex="0"></pre>
+<div class="row"><button class="primary" type="button" id="copy-all">复制整段</button><span id="info" role="status"></span></div></dialog>
+<noscript>请启用 JavaScript 使用试听与复制功能。</noscript></body></html>
