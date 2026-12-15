@@ -10,6 +10,7 @@ import wave
 import direct
 import dynamics
 import mix_timing
+import motion
 import revision
 import score
 import subtitles
@@ -76,8 +77,6 @@ def select(track, hits, basis, pins=(), gap_ms=1400, limit=6):
 
 DEPENDENCY = re.compile(r"同上|如前所述|(?:接|沿用|延续|参照|与|承接|同)?(?:上一?|前一?)(?:段|镜头|一镜|个镜头)|如前图|as before|previous (?:shot|clip)", re.I)
 TIME = re.compile(r"\d+(?:\.\d+)?\s*(?:秒|毫秒|ms\b|seconds?\b)|(?<!\d)0\d?:[0-5]\d(?:\.\d+)?(?!\d)")
-SEQUENCE = re.compile(r"接着|随后|紧接着|然后|继而|再(?:次|向|把|将|转|跳|抬|落|走|低|做)|最后")
-MOVEMENT = re.compile(r"转身|跳起|跃起|落地|奔跑|蹲下|站起|起身|挥手|放下|回头|接住|抛出|抬手|退后|转圈")
 
 
 def audit(plan, shots, anchors=()):
@@ -86,14 +85,17 @@ def audit(plan, shots, anchors=()):
     def warn(code, index, ms, message):
         notes.append(dict(code=code, shot=index, ms=ms, message=message))
 
-    def inspect(text, index, ms, span=None):
+    def inspect(text, index, ms):
         if DEPENDENCY.search(text):
             warn("reference", index, ms, "写明本镜可见的起始状态，避免引用其他片段")
         if TIME.search(text):
             warn("time", index, ms, "核对正文中的时间与自动生成的时间段")
-        if span is not None and span < 1500 and (
-                len(SEQUENCE.findall(text)) >= 2 or len(MOVEMENT.findall(text)) >= 3):
-            warn("sequence", index, ms, "短区间含多次连续动作，考虑保留一个动作结果")
+
+    movement = motion.review(plan,shots)
+    for row in movement:
+        for issue in row["issues"]:
+            notes.append(dict(issue,shot=row["shot"],ms=row["end_ms"],start_ms=row["start_ms"],
+                              text=row["text"],field=row["field"]))
 
     inspect(plan["lock"], 1, 0)
     for index, (raw, shot) in enumerate(zip(plan["shots"], shots), 1):
@@ -114,13 +116,13 @@ def audit(plan, shots, anchors=()):
         for event in shot["events"]:
             ms = event["ms"]
             points.append((ms, index))
-            inspect(event["action"], index, ms, ms-last)
+            inspect(event["action"], index, ms)
             if frame == event["frame"]:
                 warn("frame", index, ms, "两个动作落在同一帧")
             elif 0 < ms-last < 200:
                 warn("short", index, ms, "动作区间不足 200 毫秒，核对是否有意快速变化")
             last, frame = ms, event["frame"]
-        inspect(shot["ending"], index, shot["end"], shot["end"]-last)
+        inspect(shot["ending"], index, shot["end"])
 
     for anchor in anchors:
         target = anchor["ms"]
@@ -128,7 +130,7 @@ def audit(plan, shots, anchors=()):
         matches.append(dict(target_ms=target, shot=index, event_ms=ms, delta_ms=ms-target))
         if anchor["basis"] == "manual" and ms != target:
             warn("pin", index, target, f"指定时刻没有对应动作，最近落点相差 {ms-target:+d} 毫秒")
-    return dict(nearest_events=matches, warnings=notes)
+    return dict(nearest_events=matches, warnings=notes, motion=movement)
 
 
 def run(args):

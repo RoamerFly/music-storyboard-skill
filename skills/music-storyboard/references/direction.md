@@ -14,6 +14,30 @@
 
 若用户只想要运镜、抽象光影、舞蹈或静物，按同样的方法选可见结果，不必套用示例的角色和情节。只要求节奏时即使另交字幕，也不按歌词选动作。只给角色图时不要默认安排舞台和话筒。
 
+## 动作可读性复核
+
+一次读一个时间段。先问观众需要在哪一刻看见什么结果，再看准备姿势是否到位。0.43 秒内要眨眼、转头、收唇时，保留一个最关键的结果，其余移到相邻区间或省略。持续运镜和衣角随风摆动可以同时发生，不必拆成两次动作。角色只有圆手时，托起书页可用掌面完成，捏起细线则需要重新设计。
+
+```sh
+python scripts/motion_review.py song.mp3 work work/plan.json work/first --profile work/limits.json
+python scripts/motion_review.py song.mp3 work work/plan.json work/revised --edits work/edits.json --profile work/limits.json
+```
+
+整曲改用全曲工作目录与 mv.json。没有明确模型限制时省略 --profile。工具读取原音频摘要与校词记录，输出到新目录，原计划不变。若初稿超出模型限制，可先不带限制定位问题，改稿后按原约束重跑。
+
+- review.json 的 motion 列出开场、每次动作与收势的原文、时间和判断依据。first_frame 是开场或首帧事件，single 是单次或未检出组合的动作，sustained 是持续变化，parallel 是并发，sequence 是连续动作。复合情况保留并发和持续标志。整曲报告的 start_ms 和 end_ms 相对乐段，source_start_ms 和 source_end_ms 相对整首录音。
+- 提示基于中文词语和时间间隔。比如少于 850 毫秒出现两个先后肢体动作、少于 550 毫秒出现多次唇形变化时会提示。规则可能漏掉隐含的动作，也可能把同一动作的不同阶段拆开。需结合正文判断，不能据此承诺生成质量。
+- 计划顶层或整曲乐段可选填 `"avoid_actions":["打响指","捏住细线"]`。设置乐段清单时覆盖全局清单。按具体角色和用户要求填写，脚本按短语匹配。圆手与精细指法的冲突也会单独提示。多人同框要人工核对动作归属。
+- warnings 非空时状态为 revise，保留报告供复查。检查通过为 review，另存 candidate.json 和每条候选 TXT。对照 changes 与 original_warnings 复读结果。方向、道具和因果仍需人工判断。最终用相同限制和 candidate.json 调用 deliver.py 或 full_mv.py。
+
+助手根据原文编写 edits.json。section、shot、event 从 1 开始编号，默认第一乐段。field 可为 action、scene、ending，后两者不写 event。before 和原文逐字一致，after 只写可见画面。脚本不修改动作编号、时间和角色，拒绝错版、重复改动和声音指令。
+
+```json
+[
+  {"shot":1,"field":"action","event":2,"before":"她眨眼，双唇收窄，随即微拢。","after":"双唇收成窄小的圆形。"}
+]
+```
+
 ## 提取候选
 
 在 `score.py` 生成的工作目录上运行。时间为选段起点之后的整数毫秒。默认最多 6 个，间隔至少 1400 毫秒。快剪可以缩短间距或增加上限。没有合适候选时允许长镜留白。

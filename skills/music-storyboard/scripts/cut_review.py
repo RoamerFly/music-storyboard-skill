@@ -124,7 +124,8 @@ def audit(track, plan, cfg):
     for p in parts:
         p["end_ms"] = p["start_ms"]+p["duration_ms"]
         p.update(section=plan["shots"][p["first_shot"]-1]["name"],reference_images=plan.get("reference_images"))
-    return files,dict(parts=parts,warnings=direction.audit(plan,shots)["warnings"])
+    checks = direction.audit(plan,shots)
+    return files,dict(parts=parts,warnings=checks["warnings"],motion=checks["motion"])
 
 
 def append_hold(track, text, keep, step, hold, cfg):

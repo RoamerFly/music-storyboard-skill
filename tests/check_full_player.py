@@ -1,4 +1,4 @@
-"""Exercise an exported local batch with two or more prompts in headless Chrome."""
+"""Exercise a local one-shot or batch delivery in headless Chrome."""
 from pathlib import Path
 import argparse
 import json
@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     page.goto((args.folder.resolve() / "分镜试听.html").as_uri())
     page.wait_for_function("audio.readyState>=1", timeout=10000)
     parts = page.evaluate("parts")
-    assert len(parts) > 1
+    assert parts
     assert abs(page.evaluate("audio.duration") * 1000 - parts[-1]["end_ms"]) <= 1
     buttons = page.locator("#list button")
     assert buttons.count() == len(parts)
@@ -32,10 +32,13 @@ with sync_playwright() as pw:
         page.locator("#copy").click()
         assert page.evaluate("window.copied") == expected
     assert page.locator("#next").is_disabled()
-    i = min(len(parts)-2, len(parts)*7//10)
+    i = max(0,min(len(parts)-2, len(parts)*7//10))
     buttons.nth(i).click()
-    page.locator("#next").click()
-    page.locator("#prev").click()
+    if len(parts)>1:
+        page.locator("#next").click()
+        page.locator("#prev").click()
+    else:
+        assert page.locator("#prev").is_disabled()
     assert page.evaluate("index") == i
     page.locator("#loop").click()
     page.locator("#play").click()

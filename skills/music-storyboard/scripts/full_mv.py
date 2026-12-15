@@ -75,6 +75,7 @@ def section_plan(plan,section,wardrobe):
     count=section.get("reference_images",plan.get("reference_images"))
     direct.require(count is None or (type(count) is int and count>=0),"参考图数量需要非负整数")
     return dict(title=section["name"],arc=plan["arc"],lock="".join(lock),
+                avoid_actions=section.get("avoid_actions",plan.get("avoid_actions",[])),
                 shots=section["shots"],reference_images=count)
 
 
@@ -85,6 +86,7 @@ def compile_batch(track, plan, profile=None):
     ends=[s["start"] for s in sections[1:]]+[track["duration_ms"]]
     direct.require(all(type(t) is int for t in [sections[0]["start"],*ends]),"分段起止须为整数毫秒")
     files,parts,warnings,previous,props,wardrobe={},[],[],{},{},{}
+    movement=[]
     for number,(section,end) in enumerate(zip(sections,ends),1):
         start=section["start"]
         name=section["name"]
@@ -113,7 +115,10 @@ def compile_batch(track, plan, profile=None):
                     warnings.append(dict(section=name,code="repeat",source_ms=start,
                                          message="重复段动作完全相同，检查是否有意复现"))
             previous[name]=signature
-            for note in direction.audit(local,shots)["warnings"]:
+            checks=direction.audit(local,shots)
+            movement.extend(dict(row,section=name,source_start_ms=start+row["start_ms"],
+                                 source_end_ms=start+row["end_ms"]) for row in checks["motion"])
+            for note in checks["warnings"]:
                 warnings.append(dict(note,section=name,source_ms=start+note["ms"]))
             batch,report=deliver.prepare_parts(context,local,shots,None,profile)
             for part in report:
@@ -126,7 +131,7 @@ def compile_batch(track, plan, profile=None):
                                   reference_images=local["reference_images"]))
         except (ValueError,KeyError,TypeError,AttributeError) as exc:
             raise ValueError(f"第 {number} 段 {name}（{start}–{end} 毫秒）/ {exc}") from exc
-    return files,dict(duration_ms=track["duration_ms"],parts=parts,warnings=warnings)
+    return files,dict(duration_ms=track["duration_ms"],parts=parts,warnings=warnings,motion=movement)
 
 
 def write_index(path,parts):

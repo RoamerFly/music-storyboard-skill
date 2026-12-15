@@ -120,12 +120,13 @@ def deliver(audio, work, out, plan=None, fmt="wav", fade_in=0, fade_out=0, stems
     if profile is not None and not isinstance(cfg, dict):
         raise ValueError("生成限制须为 JSON 对象")
     prompts, report = prepare_parts(context, storyboard, shots, max_clip_ms, cfg)
-    warnings = direction.audit(storyboard, shots)["warnings"]
+    checks = direction.audit(storyboard, shots)
+    warnings = checks["warnings"]
     if review.get("status")=="instrumental" and any(
             s.get("role")=="singer" for s in storyboard["shots"]):
         raise ValueError("选段已标为无人声，请核对歌手镜头或选择演唱版")
     if check_only:
-        return dict(parts=report, warnings=warnings, subtitle_lines=len(rows))
+        return dict(parts=report, warnings=warnings, motion=checks["motion"], subtitle_lines=len(rows))
     for note in warnings:
         print(f"复核第 {note['shot']} 镜 {note['ms']} ms / {note['message']}")
     if rows and review.get("status", "unverified") == "unverified":

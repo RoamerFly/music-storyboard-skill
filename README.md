@@ -1,5 +1,7 @@
 # 音乐分镜 · Music Storyboard
 
+**[下载 v1.0 技能包](https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.0)**　·　[版本说明和验收范围](docs/v1.0.md)
+
 **给一首歌和一句创作需求，拿到可直接复制的视频提示词。** 可附角色图或运镜参考。音乐分镜把你选定的鼓点、歌词意象或情绪转折写成有起止时间的可见动作，裁出同一段配乐，有可用唱词时另附 SRT 字幕。视频模型只需读提示词和指定的参考图。
 
 > 用 $music-storyboard 选 15 秒副歌，按参考图写视频提示词。先给主唱近景，再切到车窗外的夜景，第 10 秒切回主唱。我的模型一次最多生成 5 秒，每段都要能直接复制。
@@ -77,6 +79,10 @@ python skills/music-storyboard/scripts/concepts.py work work/a.json work/b.json 
 音乐分镜能查找变速、转调后的相似段落。给出目标版本的全曲字幕工程，还能区分旋律相似和唱词一致的段落。歌词合行时保留原来的行间起点，拆行缺少时间依据时标出复听区间。按鼓点创作时可只比较音频。
 
 候选时间用于复听。换版本后仍要用新录音确认动作落点。详见[版本与分行核对](skills/music-storyboard/references/context.md#版本与分行核对)。
+
+### 动作太多时，保留最重要的那个瞬间
+
+例如角色需要在 0.43 秒内眨眼、收唇、再把双唇向前微拢。如果这个时刻最重要的是嘴形，就把指令简化为“双唇收成窄小的圆形”，把目光变化放到较长的区间。动作复核会标出原文、时间、先后关系与可能不适合角色的动作。助手可以按原文逐处修改，保留所有动作落点，再检查景别与生成限制。详见[动作可读性复核](skills/music-storyboard/references/direction.md#动作可读性复核)。
 
 ### 同一段音乐可以有不同的画面
 
@@ -186,6 +192,8 @@ python skills/music-storyboard/scripts/deliver.py song.mp3 work output --profile
 按帧剪辑时，`frame_table.py` 可把分段或裁尾时间表换算为逐帧清单。按累计终点确定每条从头保留的帧数，同时标出按名义时长估算可能缺帧的位置。默认支持 24、25、30 fps，也可指定 30000/1001 等分数帧率。
 
 ## 安装
+
+也可下载 v1.0 的 `music-storyboard-v1.0.zip`，解压后将整个 `music-storyboard` 文件夹放到助手的技能目录。Codex 默认目录为 `~/.codex/skills/`。确认文件夹内直接包含 SKILL.md。更新前保留本地改动，重新打开会话加载技能。
 
 需要 Python 3.10 或以上、可从命令行调用的 FFmpeg，混剪还需要 ffprobe 和 libx264、AAC 编码器。自然语言工作流需要能读文件和运行脚本的 AI 助手。核心 Python 脚本只使用标准库。Git 用于克隆仓库。
 
