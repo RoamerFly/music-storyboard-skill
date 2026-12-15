@@ -23,6 +23,7 @@ mv.json
 分镜试听.html
 分段时间表.csv
 裁尾时间表.csv
+逐帧核对*.csv
 cut-review.json
 joins.json
 视频提示词*.txt

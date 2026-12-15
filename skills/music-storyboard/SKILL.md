@@ -101,6 +101,8 @@ python scripts/direction.py work --basis bass --limit 6
 
 若要对比多种时长、固定切点打断动作、需要跨段改稿或尾段不足，读[切点诊断与衔接](references/cuts.md)。用 cut_review.py 在工作目录对照原计划。先保留动作落点，再写清前镜收势和下镜独立开场。能直接使用的固定时长优先直接分组。允许剪掉多余画面时才提供带裁尾时间表的备选，明确每条生成时长和实际保留时长。原配乐与字幕不随生成时长延长。
 
+用户需要按帧剪辑时，按[逐帧核对说明](references/cuts.md#4-需要按帧剪辑时)用 frame_table.py 将时间表换成累计帧范围，说明素材可用帧数尚需实测。
+
 ## 默认交付
 
 有明确生成限制时先用 `deliver.py` 加 `--profile work/limits.json --check-only` 预检。修改到符合用户要求，再去掉 `--check-only` 导出。脚本不调用视频模型。没有提供的限制按未知处理，不自行编造平台规格。

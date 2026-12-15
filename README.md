@@ -183,6 +183,8 @@ python skills/music-storyboard/scripts/deliver.py song.mp3 work output --profile
 
 对一条 15 秒短片，模型若只接受 10 秒，可以在允许剪辑时生成两条 10 秒画面，第二条仅保留前 5 秒。整曲还可按原镜头分别生成和裁尾。试听页与 CSV 标明每条保留时长，配乐与字幕保持原长。详见[切点诊断与衔接](skills/music-storyboard/references/cuts.md)。
 
+按帧剪辑时，`frame_table.py` 可把分段或裁尾时间表换算为逐帧清单。按累计终点确定每条从头保留的帧数，同时标出按名义时长估算可能缺帧的位置。默认支持 24、25、30 fps，也可指定 30000/1001 等分数帧率。
+
 ## 安装
 
 需要 Python 3.10 或以上、可从命令行调用的 FFmpeg，混剪还需要 ffprobe 和 libx264、AAC 编码器。自然语言工作流需要能读文件和运行脚本的 AI 助手。核心 Python 脚本只使用标准库。Git 用于克隆仓库。
