@@ -2,7 +2,23 @@
 const $ = id => document.getElementById(id)
 const audio = $('audio'), seek = $('seek')
 const time = ms => '00:' + String(Math.floor(ms/1000)).padStart(2,'0')
-let active = -1, frame
+let active = -1, frame, pendingTime = 0
+// Load this short WAV once so switching shots does not abort a range request.
+async function loadTrack(){
+  if(location.protocol==='file:'){
+    audio.src='platform.wav'
+    return
+  }
+  try{
+    const response=await fetch('platform.wav',{signal:AbortSignal.timeout(15000)})
+    if(!response.ok) throw new Error('audio')
+    const blob=await response.blob()
+    if(blob.size<44) throw new Error('empty audio')
+    audio.src=URL.createObjectURL(blob)
+  }catch{
+    audio.src='platform.wav'
+  }
+}
 const bars = score.levels.map(height => {
   const bar = document.createElement('i')
   bar.style.height = Math.max(6,height) + '%'
@@ -18,7 +34,7 @@ const buttons = score.shots.map((shot,i) => {
   return b
 })
 function update(){
-  const t = Math.min(score.duration, Math.round(audio.currentTime*1000))
+  const t = audio.readyState ? Math.min(score.duration, Math.round(audio.currentTime*1000)) : pendingTime
   const i = Math.max(0,score.shots.filter(s=>s.start<=t).length-1)
   const shot = score.shots[i]
   if(active!==i){
@@ -47,12 +63,16 @@ function update(){
   $('clock').firstChild.nodeValue = time(t)+' '
 }
 function jump(ms){
-  audio.currentTime = ms/1000
+  pendingTime=ms
+  if(audio.readyState) audio.currentTime = ms/1000
   update()
 }
 seek.oninput = () => jump(Number(seek.value))
 audio.ontimeupdate = update
-audio.onloadedmetadata = update
+audio.onloadedmetadata = () => {
+  if(pendingTime) audio.currentTime=pendingTime/1000
+  update()
+}
 function tick(){
   update()
   if(!audio.paused) frame = requestAnimationFrame(tick)
@@ -66,11 +86,17 @@ function playing(isPlaying){
 audio.onplay = () => playing(true)
 audio.onpause = () => playing(false)
 audio.onended = update
+const loading = loadTrack()
 $('play').onclick = async () => {
   if(!audio.paused) return audio.pause()
   try{
+    if(!audio.src){
+      $('notice').textContent='正在加载示例音频…'
+      await loading
+    }
     if(audio.ended) jump(0)
     await audio.play()
+    $('notice').textContent=''
   }catch{ $('notice').textContent = '音频未加载，请重试或下载 WAV。' }
 }
 function show(text, title, label){

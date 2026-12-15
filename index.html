@@ -13,16 +13,16 @@
 <meta property="og:description" content="15 秒，3 个镜头。试听《末班车之后》，看看音乐怎样变成分镜提示词。">
 <meta property="og:url" content="https://roamerfly.github.io/music-storyboard-skill/">
 <meta property="og:image" content="https://roamerfly.github.io/music-storyboard-skill/preview.png">
-<link rel="stylesheet" href="style.css">
-<script defer src="score.js"></script><script defer src="app.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="score.js"></script><script defer src="app.js?v=2"></script>
 </head>
 <body>
 <header class="nav"><div class="wrap"><a href="#top" class="brand"><img src="mark.svg" alt="" width="34" height="34">音乐分镜 <span>Music Storyboard</span></a>
 <nav aria-label="主导航"><a href="#demo">试听分镜</a><a href="#brief">写需求</a><a href="#install">安装指南</a></nav>
 <a class="github" href="https://github.com/RoamerFly/music-storyboard-skill">GitHub <span aria-hidden="true">↗</span></a></div></header>
 <main id="top">
-<section id="demo"><div class="hero wrap">
-<div class="intro" data-enter>
+<section id="demo"><div class="hero wrap" data-enter>
+<div class="intro hero-text">
 <a class="release" href="https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.0"><b>v1.0</b> 查看发布说明 <span>↗</span></a>
 <h1>把音乐写成<br><em>视频分镜</em></h1>
 <p>给创作助手一首歌和一句想法。它会把鼓点、歌词意象和情绪转折写成带时间的画面动作，配好同一段音频和可校准的字幕。</p>
@@ -33,7 +33,7 @@
 <div class="cover"><img src="station.svg" width="1200" height="550" alt="原创封面插画，戴红围巾的旅人看着列车驶过黄昏的站台">
 <div class="track"><div><small>原创器乐 · 分镜试听</small><strong>末班车之后</strong></div><a href="platform.wav" download="末班车之后.wav" aria-label="下载示例音频 WAV">下载 WAV ↓</a></div></div>
 <div class="console">
-<audio id="audio" preload="metadata" src="platform.wav"></audio>
+<audio id="audio" preload="auto"></audio>
 <div class="transport"><button type="button" id="play" aria-label="播放示例"><svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg></button>
 <div class="wave"><div id="levels" aria-hidden="true"></div><input id="seek" type="range" min="0" max="15000" step="10" value="0" aria-label="拖动试听进度"></div>
 <output id="clock">00:00 <span>/ 00:15</span></output></div>
