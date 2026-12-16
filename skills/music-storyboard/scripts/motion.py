@@ -54,12 +54,12 @@ def review(plan, shots):
     for i,(raw,shot) in enumerate(zip(plan["shots"],shots),1):
         actor = plan["lock"]+raw["scene"]
         last = shot["start"]
-        def add(field,text,at):
-            row = classify(text,last,at,actor,avoid)
+        def add(field,text,at,appearance=None):
+            row = classify(text,last,at,appearance or actor,avoid)
             rows.append(dict(row,shot=i,field=field,role=shot["role"]))
         add("scene",raw["scene"],last)
         for n,event in enumerate(shot["events"],1):
-            add(f"event-{n}",event["action"],event["ms"])
+            add(f"event-{n}",event["action"],event["ms"],raw["events"][n-1].get("actor_look"))
             last = event["ms"]
         add("ending",shot["ending"],shot["end"])
     return rows

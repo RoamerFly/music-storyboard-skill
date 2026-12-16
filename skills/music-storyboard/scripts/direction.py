@@ -75,7 +75,7 @@ def select(track, hits, basis, pins=(), gap_ms=1400, limit=6):
     return sorted(chosen, key=lambda h:h["ms"])
 
 
-DEPENDENCY = re.compile(r"同上|如前所述|(?:接|沿用|延续|参照|与|承接|同)?(?:上一?|前一?)(?:段|镜头|一镜|个镜头)|如前图|as before|previous (?:shot|clip)", re.I)
+DEPENDENCY = re.compile(r"同上|如前所述|(?:接|沿用|延续|参照|与|承接|同)?(?:上一?|(?<![桌窗台门])前一?)(?:段|镜头|一镜|个镜头)|如前图|as before|previous (?:shot|clip)", re.I)
 TIME = re.compile(r"\d+(?:\.\d+)?\s*(?:秒|毫秒|ms\b|seconds?\b)|(?<!\d)0\d?:[0-5]\d(?:\.\d+)?(?!\d)")
 
 

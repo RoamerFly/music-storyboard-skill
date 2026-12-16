@@ -14,7 +14,7 @@
 <meta property="og:url" content="https://roamerfly.github.io/music-storyboard-skill/">
 <meta property="og:image" content="https://roamerfly.github.io/music-storyboard-skill/preview.png">
 <link rel="stylesheet" href="style.css?v=2">
-<script defer src="score.js"></script><script defer src="app.js?v=3"></script>
+<script defer src="score.js"></script><script defer src="app.js?v=4"></script>
 </head>
 <body>
 <header class="nav"><div class="wrap"><a href="#top" class="brand"><img src="mark.svg" alt="" width="34" height="34">音乐分镜 <span>Music Storyboard</span></a>
@@ -23,10 +23,10 @@
 <main id="top">
 <section id="demo"><div class="hero wrap" data-enter>
 <div class="intro hero-text">
-<a class="release" href="https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.0"><b>v1.0</b> 查看发布说明 <span>↗</span></a>
+<a class="release" href="https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.1"><b>v1.1</b> 查看发布说明 <span>↗</span></a>
 <h1>把音乐写成<br><em>视频分镜</em></h1>
 <p>给创作助手一首歌和一句想法。它会把鼓点、歌词意象和情绪转折写成带时间的画面动作，配好同一段音频和可校准的字幕。</p>
-<div class="actions"><a class="primary" href="https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/music-storyboard-v1.0.zip">下载技能包 <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a><a class="secondary" href="#install">如何安装 <span>↓</span></a></div>
+<div class="actions"><a class="primary" href="https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.1/music-storyboard-v1.1.zip">下载技能包 <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a><a class="secondary" href="#install">如何安装 <span>↓</span></a></div>
 <div class="note">Python 3.10+　/　FFmpeg　/　无需额外模型密钥</div>
 </div>
 <div class="app-frame" data-enter>
@@ -45,7 +45,7 @@
 </div></section>
 <section id="brief"><div class="wrap split">
 <div><p class="eyebrow">创作需求</p><h2>这段音乐，<br>你想怎么拍？</h2>
-<p>先选一个方向，把需求复制给装有音乐分镜的助手，再附上自己的素材。页面只播放本站示例，不接收上传。</p>
+<p>从音乐创作、改编参考 MV、复刻动作或混剪已有素材。选好模板后，把需求和素材交给助手。页面只播放本站示例，不接收上传。</p>
 <div id="modes" role="group" aria-label="选择创作方向"></div></div>
 <div class="editor"><div class="row"><label for="request">给助手的需求</label><button id="reset" type="button">恢复示例</button></div>
 <textarea id="request" rows="9" spellcheck="false"></textarea>
@@ -53,8 +53,8 @@
 </div></section>
 <section id="install"><div class="wrap split">
 <div><p class="eyebrow">安装指南</p><h2>给你的助手<br>装上音乐分镜</h2>
-<p>音乐分镜是一款通用 AI Skill。选择能读取文件、运行脚本的助手，准备好 Python 3.10 或更高版本和 FFmpeg。</p>
-<a class="primary" href="https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/music-storyboard-v1.0.zip">下载 v1.0 ZIP ↓</a></div>
+<p>音乐分镜是一款通用 AI Skill。选择能读取文件、运行脚本的助手，准备好 Python 3.10 或更高版本和 FFmpeg。分析 MV 画面另需 NumPy 和 Pillow。</p>
+<a class="primary" href="https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.1/music-storyboard-v1.1.zip">下载 v1.1 ZIP ↓</a></div>
 <div class="steps">
 <h3>01　解压并加载</h3><p>把完整文件夹放入助手指定的技能目录，重新加载技能。也可以放在工作区，让助手直接阅读下面的文件并按说明操作。</p>
 <code class="path">music-storyboard/SKILL.md</code>
@@ -65,7 +65,7 @@ ffmpeg -version</pre>
 <a href="https://github.com/RoamerFly/music-storyboard-skill/blob/main/docs/GUIDE.md#安装">完整安装指南 ↗</a>
 </div>
 </div></section></main>
-<footer class="closing"><div class="wrap"><span>音乐分镜 · Music Storyboard</span><a href="https://github.com/RoamerFly/music-storyboard-skill#输入要求">使用文档 ↗</a><a href="https://github.com/RoamerFly/music-storyboard-skill/issues">反馈问题 ↗</a><a href="https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.0">Release ↗</a></div></footer>
+<footer class="closing"><div class="wrap"><span>音乐分镜 · Music Storyboard</span><a href="https://github.com/RoamerFly/music-storyboard-skill#输入要求">使用文档 ↗</a><a href="https://github.com/RoamerFly/music-storyboard-skill/issues">反馈问题 ↗</a><a href="https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.1">Release ↗</a></div></footer>
 <dialog id="dialog" aria-labelledby="dialog-title">
 <div class="row"><h2 id="dialog-title">整段提示词</h2><button id="close" aria-label="关闭" type="button">关闭 ×</button></div>
 <pre id="prompt" tabindex="0"></pre>

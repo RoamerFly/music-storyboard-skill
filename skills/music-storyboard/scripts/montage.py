@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -252,10 +253,28 @@ def run(args):
         if args.editor:
             edit_project.editor(ready,project)
         write_plan(ready,record,[] if args.no_srt else rows)
+        embedded = False
         if args.draft:
-            edit_project.draft(ready,paths,args.audio,record)
+            embedded = any(t["codec_type"]=="video" for t in mix_video.probe(args.audio)["streams"])
+            if embedded:
+                extracted = ready/"草稿配乐.wav"
+                shutil.copyfile(wav,extracted)
+                draft_record = dict(record,source_start_ms=0)
+                edit_project.draft(ready,paths,extracted,draft_record)
+                record["draft"] = dict(draft_record["draft"],music=extracted.name)
+            else:
+                edit_project.draft(ready,paths,args.audio,record)
             (ready/"timeline.json").write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding="utf8")
-        return mix_video.publish(ready,args.out)
+        result = mix_video.publish(ready,args.out)
+        if embedded:
+            # Resolve against the actual versioned directory after the atomic move.
+            content = result/record["draft"]["name"]/"draft_content.json"
+            doc = json.loads(content.read_text(encoding="utf-8-sig"))
+            doc["materials"]["audios"][0]["path"] = str((result/extracted.name).resolve())
+            temp = tmp/"relinked.json"
+            temp.write_text(json.dumps(doc,ensure_ascii=False),encoding="utf8")
+            temp.replace(content)
+        return result
 
 
 if __name__ == "__main__":

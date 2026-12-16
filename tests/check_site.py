@@ -42,7 +42,8 @@ with sync_playwright() as pw:
     page.wait_for_function("active===1 && !audio.paused",timeout=8000)
     page.locator("#play").click()
     assert page.locator("#install .path").inner_text()=="music-storyboard/SKILL.md"
-    for i in range(5):
+    assert page.locator("#modes button").count()==7
+    for i in range(7):
         page.locator("#modes button").nth(i).click()
         page.locator("#copy-brief").click()
         assert page.evaluate("window.copied.startsWith('请使用音乐分镜') && window.copied===saved[chosen]")
@@ -56,5 +57,5 @@ with sync_playwright() as pw:
     assert not errors,errors
     if args.url.startswith("https://"):
         assert len(tracks)==1,tracks
-    print("PASS",args.url,"6 widths, audio, seek, shots, copy payloads, fallback, 5 editable briefs")
+    print("PASS",args.url,"6 widths, audio, seek, shots, copy payloads, fallback, 7 editable briefs")
     browser.close()

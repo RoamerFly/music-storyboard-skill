@@ -1,6 +1,8 @@
 # 音乐分镜完整使用指南
 
-[返回项目首页](../README.md)　·　[在线示例](https://roamerfly.github.io/music-storyboard-skill/)　·　**[下载 v1.0 技能包](https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.0)**　·　[版本说明和验收范围](v1.0.md)
+从参考 MV 开始时，先读[四种模式与回片](../skills/music-storyboard/references/studio.md)。例如「保留抬手、转身和镜头方向，改成一家人准备早餐」走智能改编。「只换人物，动作和切点都保持」走动作复刻。角色关系、动作能力、生成时长、回片对齐和剪映草稿都可在同一项目里管理。
+
+[返回项目首页](../README.md)　·　[在线示例](https://roamerfly.github.io/music-storyboard-skill/)　·　**[下载 v1.1 技能包](https://github.com/RoamerFly/music-storyboard-skill/releases/tag/v1.1)**　·　[版本说明和验收范围](v1.1.md)
 
 **给一首歌和一句创作需求，拿到可直接复制的视频提示词。** 可附角色图或运镜参考。音乐分镜把你选定的鼓点、歌词意象或情绪转折写成有起止时间的可见动作，裁出同一段配乐，有可用唱词时另附 SRT 字幕。视频模型只需读提示词和指定的参考图。
 
@@ -193,7 +195,7 @@ python skills/music-storyboard/scripts/deliver.py song.mp3 work output --profile
 
 ## 安装
 
-音乐分镜是一款通用 AI Skill。下载 [v1.0 技能包](https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.0/music-storyboard-v1.0.zip)，解压并保留完整的 `music-storyboard` 文件夹。入口文件 [SKILL.md](../skills/music-storyboard/SKILL.md) 会引用同一目录中的脚本和参考资料。
+音乐分镜是一款通用 AI Skill。下载 [v1.1 技能包](https://github.com/RoamerFly/music-storyboard-skill/releases/download/v1.1/music-storyboard-v1.1.zip)，解压并保留完整的 `music-storyboard` 文件夹。入口文件 [SKILL.md](../skills/music-storyboard/SKILL.md) 会引用同一目录中的脚本和参考资料。
 
 - **助手提供技能目录**　将文件夹复制到该目录，按助手的说明重新加载技能，选择「音乐分镜」或 `music-storyboard`。更新前先保留本地改动。
 - **助手可以直接读取工作区**　将文件夹放在项目中，告诉助手「请先阅读 `music-storyboard/SKILL.md`，按其中的流程处理我附上的歌曲」。如果从仓库根目录开始，入口是 `skills/music-storyboard/SKILL.md`。

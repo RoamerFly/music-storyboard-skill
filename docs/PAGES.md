@@ -24,10 +24,10 @@ git push origin main
 git subtree push --prefix=site origin gh-pages
 ```
 
-在 GitHub 的 Pages 部署记录中确认最新提交构建成功。部署后用浏览器打开正式地址，检查三镜切换、波形跳转、完整提示词及五个需求模板。也可运行公网冒烟测试。
+在 GitHub 的 Pages 部署记录中确认最新提交构建成功。部署后用浏览器打开正式地址，检查三镜切换、波形跳转、完整提示词及七个需求模板。也可运行公网冒烟测试。
 
 ```sh
 python tests/check_site.py --url https://roamerfly.github.io/music-storyboard-skill/
 ```
 
-网站链接指向 v1.0 技能包。若发布新版，同步核对下载地址、安装说明、README、Release 和校验文件。
+网站链接指向 v1.1 技能包。若发布新版，同步核对下载地址、安装说明、README、Release 和校验文件。
