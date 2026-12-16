@@ -40,6 +40,9 @@ def main():
                 prompt=deliver.render_prompt(track,plan,shots,i,i+1).strip(),
                 actions=list(direct.ranges(shot,0))))
         (site/"platform.wav").write_bytes(audio.read_bytes())
+        subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-i",str(audio),
+                        "-map_metadata","-1","-c:a","aac","-b:a","64k",
+                        "-movflags","+faststart",str(site/"preview.m4a")],check=True)
         (site/"score.js").write_text("const score = "+json.dumps(data,ensure_ascii=False,indent=2)+"\n",
                                      encoding="utf8",newline="\n")
 

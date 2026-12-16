@@ -3,18 +3,25 @@ const $ = id => document.getElementById(id)
 const audio = $('audio'), seek = $('seek')
 const time = ms => '00:' + String(Math.floor(ms/1000)).padStart(2,'0')
 let active = -1, frame, pendingTime = 0
-// Load this short WAV once so switching shots does not abort a range request.
+// Load the small preview once. The uncompressed track is also available offline.
 async function loadTrack(){
   if(location.protocol==='file:'){
     audio.src='platform.wav'
     return
   }
   try{
-    const response=await fetch('platform.wav',{signal:AbortSignal.timeout(15000)})
+    const track=audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')?'preview.m4a':'platform.wav'
+    const response=await fetch(track,{signal:AbortSignal.timeout(15000)})
     if(!response.ok) throw new Error('audio')
     const blob=await response.blob()
     if(blob.size<44) throw new Error('empty audio')
-    audio.src=URL.createObjectURL(blob)
+    const url=URL.createObjectURL(blob)
+    audio.onerror=()=>{
+      audio.onerror=null
+      URL.revokeObjectURL(url)
+      audio.src='platform.wav'
+    }
+    audio.src=url
   }catch{
     audio.src='platform.wav'
   }

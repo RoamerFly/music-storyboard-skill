@@ -13,7 +13,7 @@ with sync_playwright() as pw:
                                  proxy={"server":args.proxy} if args.proxy else None)
     page = browser.new_page(reduced_motion="reduce")
     errors,tracks = [],[]
-    page.on("request",lambda r:tracks.append(r.url) if r.url.endswith("/platform.wav") else None)
+    page.on("request",lambda r:tracks.append(r.url) if r.url.endswith(("/platform.wav","/preview.m4a")) else None)
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.add_init_script("""Object.defineProperty(navigator,'clipboard',
         {value:{writeText:async text=>window.copied=text}})""")
@@ -55,7 +55,9 @@ with sync_playwright() as pw:
     assert page.locator("#dialog").is_visible()
     assert page.evaluate("getSelection().toString().includes('竖屏')")
     assert not errors,errors
-    if args.url.startswith("https://"):
+    if args.url.startswith(("https://","http://")):
         assert len(tracks)==1,tracks
+        if page.evaluate("""!!audio.canPlayType('audio/mp4; codecs="mp4a.40.2"')"""):
+            assert tracks[0].endswith("/preview.m4a"),tracks
     print("PASS",args.url,"6 widths, audio, seek, shots, copy payloads, fallback, 7 editable briefs")
     browser.close()

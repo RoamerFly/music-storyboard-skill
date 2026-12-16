@@ -52,6 +52,7 @@ full-prompt.txt
 *.png
 *.webp
 !/site/platform.wav
+!/site/preview.m4a
 !/site/preview.png
 
 # Environment and Python

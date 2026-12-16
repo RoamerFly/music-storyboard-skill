@@ -17,6 +17,8 @@ python tests/check_site.py
 
 ## 部署
 
+网站优先加载 15 秒 AAC 试听文件 `site/preview.m4a`，由同一段原创 WAV 编码。浏览器不支持或解码失败时回退 WAV。下载按钮始终保留原始 WAV。
+
 先检查 `git diff` 与 `git status`，只暂存公开文件。提交到 main 后运行以下命令。需要 Git 的 subtree 子命令和仓库写入权限。
 
 ```sh
